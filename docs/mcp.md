@@ -56,6 +56,21 @@ Streamable HTTP, stateless: each POST carries one JSON-RPC message and gets one 
 
 On the free Render plan the service sleeps when idle, so the first call after a quiet spell can take up to a minute.
 
-## Not yet
+## Sign in with OAuth (claude.ai, ChatGPT, Codex)
 
-- OAuth sign-in (protected resource metadata and client registration), so the server can be added as a connector in claude.ai on the web without pasting a token.
+Clients that support MCP authorization can connect without a pasted token. In claude.ai, add a custom connector with the URL `https://tenantaccess.me/mcp` and click Connect.
+
+1. `/mcp` answers a request without a token with `401` and `WWW-Authenticate: Bearer resource_metadata="https://tenantaccess.me/.well-known/oauth-protected-resource/mcp"`.
+2. That metadata (RFC 9728) names `https://tenantaccess.me` as the authorization server. Its metadata is at `/.well-known/oauth-authorization-server` (RFC 8414), and also in `/.well-known/openid-configuration`.
+3. The client registers at `POST /oauth/register` (RFC 7591). Redirect addresses must be HTTPS, or HTTP to localhost for CLI tools. Public clients (`token_endpoint_auth_method: none`) and clients with a secret are both accepted.
+4. The browser goes to `/oauth/authorize` with PKCE (S256 is required). The person signs in with Google or Microsoft as usual and sees a consent page naming the tool, the company, the address they will return to, and a choice of read only or read and write. Only admins can approve. The demo company can't.
+5. `POST /oauth/token` swaps the code for an access token (1 hour) and a refresh token. Each refresh rotates both, and a connection stays alive for 90 days after its last refresh. A used refresh token does not work again.
+
+Scopes are `workspace:read` and `workspace:write`. The person picks on the consent page, whatever the client asked for. A `resource` parameter, if sent, must be this server's `/mcp`.
+
+A connection made this way is an AI tool row like a pasted token. It shows under AI tools with a "Signed in" label, can be revoked there, and ends when its owner is deactivated or stops being an admin. Connecting the same tool again replaces the earlier connection. The audit log records `ai_tool_created` with `connected_with: oauth`.
+
+## Directory listings
+
+- **Claude**: the Connectors Directory, submitted at claude.ai/directory/manage. It needs OAuth, a title and read-only or destructive marker on every tool (done), a privacy policy, public docs, a support contact and a reviewer test account.
+- **ChatGPT and Codex**: OpenAI's plugin directory, one listing for both. It needs a verified developer, domain verification at `/.well-known/openai-apps-challenge`, a privacy policy, a reviewer test account without MFA, test cases and a demo video.

@@ -564,6 +564,7 @@ export type AiTool = {
   owner_name: string | null;
   mine: boolean;
   can_write: boolean;
+  via_oauth: boolean;
   key_hint: string;
   state: "active" | "expired" | "revoked";
   created_at: string;

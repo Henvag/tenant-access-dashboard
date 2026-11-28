@@ -61,6 +61,8 @@ class AiToolOut(BaseModel):
     owner_name: str | None
     mine: bool
     can_write: bool
+    # Connected by signing in (claude.ai, ChatGPT, Codex) rather than a pasted token.
+    via_oauth: bool = False
     key_hint: str
     state: str
     created_at: datetime
@@ -88,6 +90,7 @@ def _out(row: AiToolToken, viewer: User) -> AiToolOut:
         owner_name=row.user.display_name if row.user else None,
         mine=row.user_id == viewer.id,
         can_write=row.can_write,
+        via_oauth=row.client_id is not None,
         key_hint=row.key_hint,
         state=token_state(row),
         created_at=row.created_at,

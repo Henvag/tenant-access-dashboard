@@ -133,6 +133,9 @@ export default function AiToolsPanel() {
                     <span className={tool.can_write ? "pill pill-xs pill-warn" : "pill pill-xs"}>
                       {tool.can_write ? t("aiTools.readWrite") : t("aiTools.readOnly")}
                     </span>
+                    {tool.via_oauth ? (
+                      <span className="pill pill-xs pill-ok">{t("aiTools.signedIn")}</span>
+                    ) : null}
                     {tool.state === "expired" ? (
                       <span className="pill pill-xs pill-danger">{t("aiTools.expired")}</span>
                     ) : null}
@@ -153,7 +156,9 @@ export default function AiToolsPanel() {
                         {t("aiTools.expires", { when: formatTimestamp(tool.expires_at, lang) })}
                       </span>
                     ) : null}
-                    <span className="hint">{t("aiTools.endsWith", { hint: tool.key_hint })}</span>
+                    {tool.via_oauth ? null : (
+                      <span className="hint">{t("aiTools.endsWith", { hint: tool.key_hint })}</span>
+                    )}
                   </div>
                 </div>
               </div>
