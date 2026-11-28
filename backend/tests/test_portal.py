@@ -1,4 +1,4 @@
-"""Rules for company AI agents, logos, logout tokens, and workspace Ask."""
+"""Rules for logos, logout tokens, and workspace Ask."""
 
 from types import SimpleNamespace
 from uuid import uuid4
@@ -12,32 +12,12 @@ from pydantic import ValidationError
 from app.agents.context import topics_for, workspace_briefing
 from app.agents.providers import anthropic_payload, google_payload, openai_payload
 from app.agents.secrets import decrypt_secret, encrypt_secret, key_hint
-from app.api.agents import AgentIn
 from app.api.ask import AskConfigIn
 from app.api.company import _accept_logo
 from app.models import UserRole
 from app.oauth.keys import _generate
 from app.oauth.logout import _LOGOUT_EVENT, _logout_token
 from app.schemas.app import _clean_logout
-
-
-def test_agent_requires_a_known_provider_and_model() -> None:
-    created = AgentIn(
-        name="  Support  ",
-        provider="openai",
-        model="gpt-6-astra",
-        api_key="sk-test-key-1234",
-    )
-    assert created.name == "Support"
-    assert created.provider == "openai"
-    assert created.model == "gpt-6-astra"
-    with pytest.raises(ValidationError):
-        AgentIn(name="Docs", provider="other", model="gpt-6-astra", api_key="sk-test-key-1234")
-    with pytest.raises(ValidationError):
-        AgentIn(name="Docs", provider="openai", model="gpt-4o", api_key="sk-test-key-1234")
-    # Gemini belongs under Ask, not Agents.
-    with pytest.raises(ValidationError):
-        AgentIn(name="Helper", provider="google", api_key="AIza-test-key-1234")
 
 
 def test_ask_config_defaults_to_gemini_flash() -> None:
@@ -216,6 +196,11 @@ def test_ask_shows_times_in_norwegian_time() -> None:
     assert _when(datetime(2026, 11, 28, 7, 55, tzinfo=UTC)) == "2026-11-28 08:55 CET"
     assert _when(datetime(2026, 7, 1, 7, 55, tzinfo=UTC)) == "2026-07-01 09:55 CEST"
     assert _when(None) == "never"
+
+
+def test_ai_tool_questions_get_the_ai_tools_section() -> None:
+    assert "ai_tools" in topics_for("Which AI tools are connected?", is_admin=True)
+    assert "ai_tools" in topics_for("Hvilke KI-verktøy har tilgang?", is_admin=True)
 
 
 def test_who_has_not_signed_in_gets_the_people_list() -> None:

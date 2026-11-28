@@ -11,7 +11,7 @@ const VIEWS = new Set([
   "ask",
   "people",
   "apps",
-  "agents",
+  "ai-tools",
   "organization",
   "audit",
   "billing",
