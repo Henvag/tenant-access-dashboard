@@ -3919,6 +3919,28 @@ a.tile:active {
   overflow-wrap: anywhere;
 }
 
+.banner.info.ai-tool-banner {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.ai-tool-banner .link {
+  align-self: flex-start;
+}
+
+.ai-tool-setup {
+  margin: 0.75rem 0 0.5rem;
+}
+
+.ai-tool-setup .ai-tool-setup-head {
+  margin: 0.75rem 0 0.35rem;
+  font-weight: 600;
+}
+
+.ai-tool-snippet {
+  white-space: pre-wrap;
+}
+
 .webhook-form {
   margin-top: 1rem;
   display: flex;

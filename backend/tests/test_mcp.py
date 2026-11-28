@@ -1,0 +1,310 @@
+"""AI tool tokens and the MCP endpoint: scoped to one company, audited, cut off with their owner."""
+
+import base64
+import json
+from collections.abc import AsyncIterator
+from uuid import uuid4
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from itsdangerous import TimestampSigner
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app import main
+from app.ai_tools.tokens import new_token, tenant_of
+from app.auth.rls import set_tenant_rls
+from app.config import settings
+from app.db import get_db
+from app.mcp.server import mcp_limiter
+from app.models import (
+    AccessPolicy,
+    AiToolToken,
+    AuditEvent,
+    AuditEventType,
+    IdentityProvider,
+    OAuthClient,
+    Tenant,
+    User,
+    UserRole,
+)
+from app.oauth import keys, logout
+
+
+
+def _cookie(user: User) -> dict[str, str]:
+    payload = {"user_id": str(user.id), "tenant_id": str(user.tenant_id), "role": user.role.value}
+    data = base64.b64encode(json.dumps(payload).encode())
+    return {"session": TimestampSigner(settings.session_secret).sign(data).decode()}
+
+
+@pytest.fixture
+async def client(
+    app_session_factory: async_sessionmaker[AsyncSession], monkeypatch
+) -> AsyncIterator[AsyncClient]:
+    async def override_db() -> AsyncIterator[AsyncSession]:
+        async with app_session_factory() as session:
+            yield session
+
+    async def no_logout(_client, _key, _user, _app) -> bool:
+        return True
+
+    monkeypatch.setattr(logout, "_post_logout", no_logout)
+    mcp_limiter.reset()
+    main.app.dependency_overrides[get_db] = override_db
+    async with AsyncClient(
+        transport=ASGITransport(app=main.app), base_url="http://testserver"
+    ) as http:
+        yield http
+    main.app.dependency_overrides.clear()
+
+
+async def _seed(factory, label: str = "mcp") -> tuple[Tenant, User, User, User]:
+    suffix = uuid4().hex[:8]
+    domain = f"{label}-{suffix}.no"
+    async with factory() as session:
+        await keys.active_key(session)
+    async with factory() as session:
+        tenant = Tenant(name=f"MCP {suffix}", workspace_domain=domain)
+        session.add(tenant)
+        await session.commit()
+        await session.refresh(tenant)
+    async with factory() as session:
+        await set_tenant_rls(session, tenant.id)
+        owner = User(
+            tenant_id=tenant.id, email=f"owner@{domain}", idp=IdentityProvider.google,
+            oidc_sub=f"owner-{suffix}", role=UserRole.admin, display_name="Owner",
+        )
+        admin = User(
+            tenant_id=tenant.id, email=f"admin@{domain}", idp=IdentityProvider.google,
+            oidc_sub=f"admin-{suffix}", role=UserRole.admin,
+        )
+        anna = User(
+            tenant_id=tenant.id, email=f"anna@{domain}", idp=IdentityProvider.google,
+            oidc_sub=f"anna-{suffix}", role=UserRole.user, display_name="Anna",
+        )
+        session.add_all([owner, admin, anna])
+        await session.flush()
+        (await session.get(Tenant, tenant.id)).owner_user_id = owner.id
+        session.add(
+            OAuthClient(
+                tenant_id=tenant.id, name="Grafana", client_id=f"grafana-{suffix}",
+                client_secret_hash="x", redirect_uris=["https://grafana.example/cb"],
+                access_policy=AccessPolicy.everyone,
+            )
+        )
+        await session.flush()
+        for row in (owner, admin, anna):
+            await session.refresh(row)
+        await session.commit()
+    return tenant, owner, admin, anna
+
+
+async def _make_token(client: AsyncClient, user: User, *, write: bool = False, name="Claude") -> str:
+    response = await client.post(
+        "/ai-tools",
+        json={"name": name, "can_write": write, "expires_in_days": 30},
+        cookies=_cookie(user),
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["mcp_url"].endswith("/mcp")
+    return body["token"]
+
+
+def _rpc(method: str, params: dict | None = None, msg_id: int = 1) -> dict:
+    message = {"jsonrpc": "2.0", "id": msg_id, "method": method}
+    if params is not None:
+        message["params"] = params
+    return message
+
+
+async def _call(client: AsyncClient, token: str, method: str, params=None):
+    return await client.post(
+        "/mcp", json=_rpc(method, params), headers={"Authorization": f"Bearer {token}"}
+    )
+
+
+async def _tool(client: AsyncClient, token: str, name: str, args: dict | None = None) -> dict:
+    response = await _call(client, token, "tools/call", {"name": name, "arguments": args or {}})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def _events(factory, tenant: Tenant, event_type: AuditEventType) -> list[AuditEvent]:
+    async with factory() as session:
+        await set_tenant_rls(session, tenant.id)
+        return list(
+            (
+                await session.scalars(
+                    select(AuditEvent).where(AuditEvent.event_type == event_type)
+                )
+            ).all()
+        )
+
+
+def test_token_names_its_tenant() -> None:
+    tenant_id = uuid4()
+    raw = new_token(tenant_id)
+    assert raw.startswith("ta_")
+    assert tenant_of(raw) == tenant_id
+    assert tenant_of("ta_nothex_" + "x" * 40) is None
+    assert tenant_of("sk-other") is None
+
+
+@pytest.mark.asyncio
+async def test_needs_a_valid_token(client: AsyncClient) -> None:
+    missing = await client.post("/mcp", json=_rpc("initialize"))
+    assert missing.status_code == 401
+    assert missing.headers["www-authenticate"].startswith("Bearer")
+    wrong = await _call(client, new_token(uuid4()), "initialize")
+    assert wrong.status_code == 401
+    assert (await client.get("/mcp")).status_code == 405
+
+
+@pytest.mark.asyncio
+async def test_handshake_and_read_tools(app_session_factory, client: AsyncClient) -> None:
+    tenant, owner, _admin, anna = await _seed(app_session_factory)
+    token = await _make_token(client, owner)
+
+    init = await _call(client, token, "initialize", {"protocolVersion": "2025-06-18"})
+    assert init.status_code == 200
+    result = init.json()["result"]
+    assert result["protocolVersion"] == "2025-06-18"
+    assert result["capabilities"] == {"tools": {"listChanged": False}}
+
+    note = await client.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert note.status_code == 202
+
+    listed = (await _call(client, token, "tools/list")).json()["result"]["tools"]
+    # A read-only token does not see the write tool.
+    assert {t["name"] for t in listed} == {"list_people", "list_apps", "read_audit_log"}
+
+    people = (await _tool(client, token, "list_people"))["result"]
+    assert people["isError"] is False
+    emails = {p["email"]: p for p in people["structuredContent"]["people"]}
+    assert emails[owner.email]["role"] == "owner"
+    assert emails[anna.email]["status"] == "active"
+
+    apps = (await _tool(client, token, "list_apps"))["result"]["structuredContent"]
+    assert [a["name"] for a in apps["apps"]] == ["Grafana"]
+
+    log = (await _tool(client, token, "read_audit_log", {"limit": 10}))["result"]
+    kinds = [e["event"] for e in log["structuredContent"]["events"]]
+    assert "ai_tool_created" in kinds
+
+    used = await _events(app_session_factory, tenant, AuditEventType.ai_tool_used)
+    assert sorted(e.details["tool"] for e in used) == ["list_apps", "list_people", "read_audit_log"]
+    assert all(e.details["via"] == "Claude" and e.email == owner.email for e in used)
+
+
+@pytest.mark.asyncio
+async def test_read_only_token_cannot_deactivate(app_session_factory, client: AsyncClient) -> None:
+    _tenant, owner, _admin, anna = await _seed(app_session_factory)
+    token = await _make_token(client, owner)
+    response = await _tool(client, token, "deactivate_user", {"email": anna.email})
+    assert response["error"]["code"] == -32602
+
+
+@pytest.mark.asyncio
+async def test_deactivate_through_mcp_is_audited(app_session_factory, client: AsyncClient) -> None:
+    tenant, owner, _admin, anna = await _seed(app_session_factory)
+    token = await _make_token(client, owner, write=True)
+
+    done = (await _tool(client, token, "deactivate_user", {"email": anna.email.upper()}))["result"]
+    assert done["isError"] is False
+    assert done["structuredContent"]["changed"] is True
+
+    disabled = await _events(app_session_factory, tenant, AuditEventType.user_disabled)
+    assert len(disabled) == 1
+    assert disabled[0].email == anna.email
+    assert disabled[0].details["via"] == "Claude"
+    assert disabled[0].details["by"] == owner.email
+
+    again = (await _tool(client, token, "deactivate_user", {"email": anna.email}))["result"]
+    assert again["structuredContent"]["changed"] is False
+
+    owner_try = (await _tool(client, token, "deactivate_user", {"email": owner.email}))["result"]
+    assert owner_try["isError"] is True
+    missing = (await _tool(client, token, "deactivate_user", {"email": "nobody@x.no"}))["result"]
+    assert missing["isError"] is True
+
+
+@pytest.mark.asyncio
+async def test_token_stops_with_its_owner(app_session_factory, client: AsyncClient) -> None:
+    tenant, owner, admin, _anna = await _seed(app_session_factory)
+    token = await _make_token(client, admin, name="Codex")
+    assert (await _call(client, token, "ping")).status_code == 200
+
+    # The owner switches the admin off: their token is revoked as part of offboarding.
+    response = await client.patch(
+        f"/users/{admin.id}", json={"disabled": True}, cookies=_cookie(owner)
+    )
+    assert response.status_code == 200, response.text
+    assert (await _call(client, token, "ping")).status_code == 401
+
+    disabled = await _events(app_session_factory, tenant, AuditEventType.user_disabled)
+    assert disabled[0].details["ai_tools_revoked"] == 1
+
+
+@pytest.mark.asyncio
+async def test_demoted_owner_token_stops(app_session_factory, client: AsyncClient) -> None:
+    tenant, owner, admin, _anna = await _seed(app_session_factory)
+    token = await _make_token(client, admin)
+    response = await client.patch(f"/users/{admin.id}", json={"role": "user"}, cookies=_cookie(owner))
+    assert response.status_code == 200, response.text
+    assert (await _call(client, token, "ping")).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_revoke_from_dashboard(app_session_factory, client: AsyncClient) -> None:
+    tenant, owner, admin, _anna = await _seed(app_session_factory)
+    token = await _make_token(client, admin)
+
+    listed = (await client.get("/ai-tools", cookies=_cookie(owner))).json()
+    assert len(listed["tools"]) == 1
+    row = listed["tools"][0]
+    assert row["owner_email"] == admin.email and row["mine"] is False
+    assert row["state"] == "active" and "token" not in row
+
+    # Any admin can revoke another admin's token.
+    gone = await client.delete(f"/ai-tools/{row['id']}", cookies=_cookie(owner))
+    assert gone.status_code == 204
+    assert (await _call(client, token, "ping")).status_code == 401
+    assert (await client.get("/ai-tools", cookies=_cookie(owner))).json()["tools"] == []
+    revoked = await _events(app_session_factory, tenant, AuditEventType.ai_tool_revoked)
+    assert revoked[0].details == {"name": "Claude", "owner": admin.email}
+
+
+@pytest.mark.asyncio
+async def test_members_cannot_make_tokens(app_session_factory, client: AsyncClient) -> None:
+    _tenant, _owner, _admin, anna = await _seed(app_session_factory)
+    response = await client.post("/ai-tools", json={"name": "Mine"}, cookies=_cookie(anna))
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_token_never_reaches_another_company(app_session_factory, client: AsyncClient) -> None:
+    first, owner_a, _admin_a, _anna_a = await _seed(app_session_factory, "first")
+    second, _owner_b, _admin_b, anna_b = await _seed(app_session_factory, "second")
+    token_a = await _make_token(client, owner_a, write=True)
+
+    # Swap the tenant part of A's token for B's: the hash no longer matches anything there.
+    secret = token_a.split("_", 2)[2]
+    forged = f"ta_{second.id.hex}_{secret}"
+    assert (await _call(client, forged, "ping")).status_code == 401
+
+    people = (await _tool(client, token_a, "list_people"))["result"]["structuredContent"]["people"]
+    assert all(p["email"].endswith(first.workspace_domain) for p in people)
+    other = (await _tool(client, token_a, "deactivate_user", {"email": anna_b.email}))["result"]
+    assert other["isError"] is True
+
+    async with app_session_factory() as session:
+        await set_tenant_rls(session, second.id)
+        assert (await session.scalars(select(AiToolToken))).all() == []
+        anna = await session.get(User, anna_b.id)
+        assert anna.disabled_at is None

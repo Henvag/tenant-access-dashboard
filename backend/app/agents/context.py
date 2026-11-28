@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.billing.plans import PLANS, effective_plan_id, limits_for_tenant, retention_cutoff
 from app.domain import is_personal_workspace
-from app.models import AccessPolicy, AppGrant, AuditEvent, OAuthClient, TeamAgent, User, UserRole
+from app.models import AccessPolicy, AiToolToken, AppGrant, AuditEvent, OAuthClient, User, UserRole
 
 PEOPLE_LIMIT = 60
 EVENTS_LIMIT = 25
@@ -37,7 +37,11 @@ email and joins the workspace.
 - Ask: the built-in assistant that answers questions about this workspace. It works with no \
 setup. Each plan has a number of questions per day (Free 20, Team 100, Business 300). An admin \
 can add the company's own paid Gemini key under Ask to remove the limit. The owner can turn Ask off.
-- Agents: company ChatGPT or Claude keys. Messages are billed to that key, not to the person chatting.
+- AI tools (admins): an admin can connect Claude, Codex, or another AI tool that supports MCP to the \
+workspace with an access token. The tool can list people and apps and read the audit log, and \
+with a read and write token it can also deactivate a person. Every action is in the audit log. \
+Tokens are made and revoked under AI tools, expire after a set time, and stop working when their \
+owner is deactivated or stops being an admin.
 - Plans: Free, Team, and Business differ in how many people and apps a workspace can have and \
 how long the audit log is kept. Billing is under the Billing tab (owner only).
 """
@@ -45,7 +49,7 @@ how long the audit log is kept. Billing is under the Billing tab (owner only).
 SHORT_PRIMER = """\
 Tenant Access in brief: people sign in with Google or Microsoft on the company domain. \
 Admins manage people and apps. Apps use this dashboard as their OpenID Connect login. \
-Ask is the built-in workspace helper; Agents are the company's own ChatGPT/Claude keys. \
+Ask is the built-in workspace helper. Admins can connect AI tools such as Claude or Codex under AI tools. \
 Billing is owner-only under the Billing tab.
 """
 
@@ -132,7 +136,20 @@ _TOPIC_WORDS: dict[str, tuple[str, ...]] = {
         "åpne",
         "tilgang",
     ),
-    "agents": ("agent", "agents", "chatgpt", "claude", "openai", "anthropic", "api key", "agenter", "nøkkel"),
+    "ai_tools": (
+        "ai tool",
+        "agent",
+        "claude",
+        "codex",
+        "chatgpt",
+        "mcp",
+        "token",
+        # Norwegian
+        "ki-verktøy",
+        "ai-verktøy",
+        "agenter",
+        "nøkkel",
+    ),
     "activity": (
         "audit",
         "activity",
@@ -189,13 +206,13 @@ def topics_for(question: str, *, is_admin: bool) -> set[str]:
     if not q:
         base = {"product", "apps", "billing"}
         if is_admin:
-            base.update({"people", "agents", "activity", "org"})
+            base.update({"people", "ai_tools", "activity", "org"})
         return base
 
     found = {topic for topic, words in _TOPIC_WORDS.items() if any(word in q for word in words)}
     # Always keep a light product primer and the asker's apps.
     found.add("apps")
-    if "product" not in found and not found.intersection({"people", "billing", "org", "agents", "activity"}):
+    if "product" not in found and not found.intersection({"people", "billing", "org", "ai_tools", "activity"}):
         found.add("product")
     return found
 
@@ -226,17 +243,17 @@ def _deep_link_guide(*, is_admin: bool) -> str:
     lines = [
         "When you point the person to a place in the product, use a Markdown link with the view query. "
         "Use the English names below when the person writes English. Only when the person writes "
-        "Norwegian, use these names instead: Oversikt, Spør, Agenter, Personer, Apper, Organisasjon, "
+        "Norwegian, use these names instead: Oversikt, Spør, Personer, Apper, KI-verktøy, Organisasjon, "
         "Revisjonslogg, Fakturering (for example [Revisjonslogg](?view=audit)).",
         "- [Overview](?view=overview)",
         "- [Ask](?view=ask)",
-        "- [Agents](?view=agents)",
     ]
     if is_admin:
         lines.extend(
             [
                 "- [People](?view=people)",
                 "- [Apps](?view=apps)",
+                "- [AI tools](?view=ai-tools)",
                 "- [Organization](?view=organization)",
                 "- [Audit](?view=audit)",
                 "- [Billing](?view=billing)",
@@ -244,7 +261,7 @@ def _deep_link_guide(*, is_admin: bool) -> str:
         )
     else:
         lines.append(
-            "Members cannot open People, Apps, Organization, Audit, or Billing. "
+            "Members cannot open People, Apps, AI tools, Organization, Audit, or Billing. "
             "If they need those, say an admin must help."
         )
     return "\n".join(lines)
@@ -330,10 +347,10 @@ async def workspace_briefing(
         lines.append("")
         lines.append("All apps:")
         lines.extend(await _all_apps(db, tenant.id))
-    if is_admin and "agents" in topics:
+    if is_admin and "ai_tools" in topics:
         lines.append("")
-        lines.append("Agents (paid ChatGPT/Claude keys):")
-        lines.extend(await _agents(db, tenant.id))
+        lines.append("Connected AI tools (access tokens):")
+        lines.extend(await _ai_tools(db, tenant.id))
     if is_admin and "activity" in topics:
         lines.append("")
         lines.append(f"Recent activity (up to {EVENTS_LIMIT}, within the plan's retention):")
@@ -412,18 +429,21 @@ async def _all_apps(db: AsyncSession, tenant_id) -> list[str]:
     return out or ["- none yet"]
 
 
-async def _agents(db: AsyncSession, tenant_id) -> list[str]:
+async def _ai_tools(db: AsyncSession, tenant_id) -> list[str]:
     rows = (
         await db.scalars(
-            select(TeamAgent)
-            .where(TeamAgent.tenant_id == tenant_id)
-            .order_by(TeamAgent.position)
+            select(AiToolToken)
+            .where(AiToolToken.tenant_id == tenant_id, AiToolToken.revoked_at.is_(None))
+            .order_by(AiToolToken.created_at)
         )
     ).all()
-    return [
-        f"- {row.name}: {row.provider} {row.model}, policy {row.access_policy.value}"
-        for row in rows
-    ] or ["- none"]
+    out: list[str] = []
+    for row in rows:
+        access = "read and write" if row.can_write else "read only"
+        out.append(
+            f"- {row.name}: {access}, expires {_when(row.expires_at)}, last used {_when(row.last_used_at)}"
+        )
+    return out or ["- none"]
 
 
 async def _events(db: AsyncSession, tenant) -> list[str]:

@@ -95,6 +95,9 @@ export type AuditEventType =
   | "company_switched"
   | "user_deleted"
   | "app_account_changed"
+  | "ai_tool_created"
+  | "ai_tool_revoked"
+  | "ai_tool_used"
   | "app_login"
   | "app_login_denied";
 
@@ -554,49 +557,45 @@ export function openBillingPortal(): Promise<{ url: string }> {
   return request<{ url: string }>("/billing/portal", { method: "POST" });
 }
 
-export type AgentProvider = "openai" | "anthropic";
-
-export type TeamAgent = {
+export type AiTool = {
   id: string;
   name: string;
-  provider: AgentProvider;
-  model: string;
+  owner_email: string;
+  owner_name: string | null;
+  mine: boolean;
+  can_write: boolean;
   key_hint: string;
-  access_policy: AccessPolicy;
-  position: number;
+  state: "active" | "expired" | "revoked";
+  created_at: string;
+  expires_at: string;
+  last_used_at: string | null;
 };
 
-export type AgentInput = {
-  name: string;
-  provider: AgentProvider;
-  model: string;
-  api_key: string;
-  access_policy: "everyone" | "admins";
+export type AiToolList = {
+  mcp_url: string;
+  max_tokens: number;
+  tools: AiTool[];
 };
 
-export function listAgents(): Promise<TeamAgent[]> {
-  return request<TeamAgent[]>("/agents");
+export type AiToolCreated = AiTool & { token: string; mcp_url: string };
+
+export function listAiTools(): Promise<AiToolList> {
+  return request<AiToolList>("/ai-tools");
 }
 
-export function createAgent(input: AgentInput): Promise<TeamAgent> {
-  return request<TeamAgent>("/agents", {
+export function createAiTool(input: {
+  name: string;
+  can_write: boolean;
+  expires_in_days: number;
+}): Promise<AiToolCreated> {
+  return request<AiToolCreated>("/ai-tools", {
     method: "POST",
     body: JSON.stringify(input),
   });
 }
 
-export function deleteAgent(id: string): Promise<void> {
-  return request<void>(`/agents/${id}`, { method: "DELETE" });
-}
-
-export function sendAgentMessage(
-  id: string,
-  messages: { role: "user" | "assistant"; content: string }[],
-): Promise<{ content: string }> {
-  return request<{ content: string }>(`/agents/${id}/chat`, {
-    method: "POST",
-    body: JSON.stringify({ messages }),
-  });
+export function revokeAiTool(id: string): Promise<void> {
+  return request<void>(`/ai-tools/${id}`, { method: "DELETE" });
 }
 
 export type AskStatus = {

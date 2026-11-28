@@ -1,0 +1,229 @@
+import { FormEvent, useEffect, useState } from "react";
+import { AiTool, AiToolCreated, AiToolList, createAiTool, listAiTools, revokeAiTool } from "./api";
+import CopyButton from "./CopyButton";
+import { formatTimestamp, messageForApiError, relativeTime } from "./format";
+import { useLang } from "./i18n";
+
+const EXPIRY_DAYS = [30, 90, 365] as const;
+
+function claudeCommand(url: string, token: string): string {
+  return `claude mcp add --transport http tenant-access ${url} --header "Authorization: Bearer ${token}"`;
+}
+
+function codexConfig(url: string): string {
+  return `[mcp_servers.tenant-access]\nurl = "${url}"\nbearer_token_env_var = "TENANT_ACCESS_TOKEN"`;
+}
+
+function SetupSteps({ created }: { created: AiToolCreated }) {
+  const { t } = useLang();
+  const claude = claudeCommand(created.mcp_url, created.token);
+  const codex = codexConfig(created.mcp_url);
+  const env = `export TENANT_ACCESS_TOKEN=${created.token}`;
+  return (
+    <div className="ai-tool-setup">
+      <p className="ai-tool-setup-head">{t("aiTools.claudeCode")}</p>
+      <div className="secret-value">
+        <code className="mono secret">{claude}</code>
+        <CopyButton value={claude} />
+      </div>
+      <p className="ai-tool-setup-head">{t("aiTools.codex")}</p>
+      <div className="secret-value">
+        <code className="mono secret ai-tool-snippet">{codex}</code>
+        <CopyButton value={codex} />
+      </div>
+      <div className="secret-value">
+        <code className="mono secret">{env}</code>
+        <CopyButton value={env} />
+      </div>
+      <p className="hint">{t("aiTools.otherClients", { url: created.mcp_url })}</p>
+    </div>
+  );
+}
+
+export default function AiToolsPanel() {
+  const { lang, t } = useLang();
+  const [data, setData] = useState<AiToolList | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [canWrite, setCanWrite] = useState(false);
+  const [days, setDays] = useState<number>(90);
+  const [created, setCreated] = useState<AiToolCreated | null>(null);
+  const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
+
+  useEffect(() => {
+    void listAiTools()
+      .then(setData)
+      .catch((err) => setError(err instanceof Error ? err.message : "error"));
+  }, []);
+
+  async function run(key: string, action: () => Promise<void>) {
+    setBusy(key);
+    setError(null);
+    try {
+      await action();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "error");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void run("create", async () => {
+      const made = await createAiTool({ name: name.trim(), can_write: canWrite, expires_in_days: days });
+      const { token: _token, mcp_url: _url, ...row } = made;
+      setCreated(made);
+      setData((current) => (current ? { ...current, tools: [row, ...current.tools] } : current));
+      setName("");
+      setCanWrite(false);
+      setDays(90);
+    });
+  }
+
+  function revoke(tool: AiTool) {
+    void run(`revoke-${tool.id}`, async () => {
+      await revokeAiTool(tool.id);
+      setConfirmRevoke(null);
+      if (created?.id === tool.id) setCreated(null);
+      setData((current) =>
+        current ? { ...current, tools: current.tools.filter((row) => row.id !== tool.id) } : current,
+      );
+    });
+  }
+
+  const activeCount = data ? data.tools.filter((tool) => tool.state === "active").length : 0;
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <div>
+          <h2>{t("aiTools.title")}</h2>
+          <p className="hint">{t("aiTools.hint")}</p>
+        </div>
+      </div>
+      {error ? (
+        <p className="banner error" role="alert">
+          {messageForApiError(error, lang)}
+        </p>
+      ) : null}
+      {created ? (
+        <div className="banner info secret-banner ai-tool-banner">
+          <p>{t("aiTools.tokenOnce")}</p>
+          <div className="secret-value">
+            <code className="mono secret">{created.token}</code>
+            <CopyButton value={created.token} />
+          </div>
+          <SetupSteps created={created} />
+          <button type="button" className="link" onClick={() => setCreated(null)}>
+            {t("apps.done")}
+          </button>
+        </div>
+      ) : null}
+
+      {data && data.tools.length ? (
+        <ul className="app-list">
+          {data.tools.map((tool) => (
+            <li className="app-row webhook-row" key={tool.id}>
+              <div className="app-row-main">
+                <div className="app-row-text">
+                  <div className="app-row-title">
+                    <strong>{tool.name}</strong>
+                    <span className={tool.can_write ? "pill pill-xs pill-warn" : "pill pill-xs"}>
+                      {tool.can_write ? t("aiTools.readWrite") : t("aiTools.readOnly")}
+                    </span>
+                    {tool.state === "expired" ? (
+                      <span className="pill pill-xs pill-danger">{t("aiTools.expired")}</span>
+                    ) : null}
+                  </div>
+                  <div className="app-row-meta">
+                    <span className="hint">
+                      {tool.mine
+                        ? t("aiTools.ownerYou")
+                        : t("aiTools.owner", { owner: tool.owner_name || tool.owner_email })}
+                    </span>
+                    <span className="hint">
+                      {tool.last_used_at
+                        ? t("aiTools.lastUsed", { when: relativeTime(tool.last_used_at, lang) })
+                        : t("aiTools.notUsed")}
+                    </span>
+                    {tool.state === "active" ? (
+                      <span className="hint">
+                        {t("aiTools.expires", { when: formatTimestamp(tool.expires_at, lang) })}
+                      </span>
+                    ) : null}
+                    <span className="hint">{t("aiTools.endsWith", { hint: tool.key_hint })}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="row-actions">
+                {confirmRevoke === tool.id ? (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    disabled={busy !== null}
+                    onClick={() => revoke(tool)}
+                  >
+                    {t("aiTools.confirmRevoke")}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={busy !== null}
+                    onClick={() => setConfirmRevoke(tool.id)}
+                  >
+                    {t("aiTools.revoke")}
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : data ? (
+        <p className="hint">{t("aiTools.empty")}</p>
+      ) : null}
+
+      {data && activeCount < data.max_tokens ? (
+        <form className="webhook-form" onSubmit={submit}>
+          <label className="field">
+            <span>{t("aiTools.name")}</span>
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={t("aiTools.namePlaceholder")}
+              maxLength={80}
+              autoComplete="off"
+              required
+            />
+          </label>
+          <label className="field">
+            <span>{t("aiTools.access")}</span>
+            <select
+              value={canWrite ? "write" : "read"}
+              onChange={(event) => setCanWrite(event.target.value === "write")}
+            >
+              <option value="read">{t("aiTools.readOnlyLong")}</option>
+              <option value="write">{t("aiTools.readWriteLong")}</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>{t("aiTools.expiry")}</span>
+            <select value={days} onChange={(event) => setDays(Number(event.target.value))}>
+              {EXPIRY_DAYS.map((value) => (
+                <option key={value} value={value}>
+                  {t("aiTools.days", { days: String(value) })}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="btn btn-primary" disabled={busy !== null || !name.trim()}>
+            {t("aiTools.create")}
+          </button>
+        </form>
+      ) : null}
+      <p className="hint">{t("aiTools.rules")}</p>
+    </section>
+  );
+}

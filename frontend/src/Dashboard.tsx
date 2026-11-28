@@ -14,7 +14,7 @@ import {
   switchCompany,
   TenantUser,
 } from "./api";
-import AgentsPanel from "./AgentsPanel";
+import AiToolsPanel from "./AiToolsPanel";
 import AppsPanel from "./AppsPanel";
 import AppTiles from "./AppTiles";
 import AskPanel from "./AskPanel";
@@ -58,16 +58,16 @@ import StatCard from "./StatCard";
 import UserTable from "./UserTable";
 import WebhooksPanel from "./WebhooksPanel";
 
-type View = "overview" | "ask" | "people" | "apps" | "agents" | "organization" | "audit" | "billing";
+type View = "overview" | "ask" | "people" | "apps" | "ai-tools" | "organization" | "audit" | "billing";
 type RoleFilter = "all" | "admin" | "user";
 
-const VIEWS: View[] = ["overview", "ask", "people", "apps", "agents", "organization", "audit", "billing"];
+const VIEWS: View[] = ["overview", "ask", "people", "apps", "ai-tools", "organization", "audit", "billing"];
 
 function viewFromUrl(isAdmin: boolean): View {
   const raw = new URLSearchParams(window.location.search).get("view");
   if (!raw || !VIEWS.includes(raw as View)) return "overview";
   const next = raw as View;
-  if (!isAdmin && next !== "overview" && next !== "ask" && next !== "agents") return "overview";
+  if (!isAdmin && next !== "overview" && next !== "ask") return "overview";
   return next;
 }
 
@@ -112,7 +112,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
       const view = (event as CustomEvent<{ view?: string }>).detail?.view;
       if (!view || !VIEWS.includes(view as View)) return;
       const next = view as View;
-      if (!isAdmin && next !== "overview" && next !== "ask" && next !== "agents") return;
+      if (!isAdmin && next !== "overview" && next !== "ask") return;
       setView(next);
     }
     window.addEventListener("tenant-access:navigate", onNavigate);
@@ -231,8 +231,8 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
           ? t("nav.people")
           : view === "apps"
             ? t("nav.apps")
-            : view === "agents"
-              ? t("nav.agents")
+            : view === "ai-tools"
+              ? t("nav.aiTools")
               : view === "organization"
                 ? t("nav.organization")
                 : view === "billing"
@@ -297,14 +297,6 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
             <IconAsk />
             {t("nav.ask")}
           </button>
-          <button
-            type="button"
-            className={view === "agents" ? "nav-item active" : "nav-item"}
-            onClick={() => setView("agents")}
-          >
-            <IconSparkle />
-            {t("nav.agents")}
-          </button>
           {isAdmin ? (
             <>
               <button
@@ -323,6 +315,14 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
               >
                 <IconPlug />
                 {t("nav.apps")}
+              </button>
+              <button
+                type="button"
+                className={view === "ai-tools" ? "nav-item active" : "nav-item"}
+                onClick={() => setView("ai-tools")}
+              >
+                <IconSparkle />
+                {t("nav.aiTools")}
               </button>
               <button
                 type="button"
@@ -450,8 +450,8 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
             initialConfigured={askConfigured}
             onConfiguredChange={setAskConfigured}
           />
-        ) : view === "agents" ? (
-          <AgentsPanel isAdmin={isAdmin} tenantName={me.tenant_name} />
+        ) : view === "ai-tools" && isAdmin ? (
+          <AiToolsPanel />
         ) : view === "organization" ? (
           <>
             <OrganizationPanel

@@ -93,6 +93,10 @@ function offboardSentence(
     const list = names(result);
     if (list) parts.push(t(key, { apps: list }));
   }
+  if (event.details?.ai_tools_revoked) {
+    parts.push(t("audit.aiToolsRevokedCount", { count: String(event.details.ai_tools_revoked) }));
+  }
+  if (event.details?.via) parts.push(t("audit.viaAiTool", { tool: String(event.details.via) }));
   if (parts.length === 1) return parts[0];
   return `${parts.map((part) => part.replace(/\.$/, "")).join(". ")}.`;
 }
@@ -302,6 +306,38 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         sentence: offboardSentence(event, t("audit.userDeletedDetail"), "audit.deletedBy", t),
         warn: false,
       };
+    case "ai_tool_created": {
+      const name = String(event.details?.name ?? "-");
+      const write = event.details?.access === "read_write";
+      return {
+        labelKey: "audit.aiToolCreated",
+        tone: write ? "warn" : "accent",
+        reason: { text: write ? t("reason.readWrite") : t("reason.readOnly"), tone: "neutral" },
+        sentence: t("audit.aiToolCreatedDetail", { name }),
+        warn: false,
+      };
+    }
+    case "ai_tool_revoked": {
+      const name = String(event.details?.name ?? "-");
+      return {
+        labelKey: "audit.aiToolRevoked",
+        tone: "warn",
+        reason: { text: name, tone: "neutral" },
+        sentence: t("audit.aiToolRevokedDetail", { name }),
+        warn: false,
+      };
+    }
+    case "ai_tool_used": {
+      const name = String(event.details?.via ?? "-");
+      const tool = String(event.details?.tool ?? "-");
+      return {
+        labelKey: "audit.aiToolUsed",
+        tone: "neutral",
+        reason: { text: name, tone: "neutral" },
+        sentence: t("audit.aiToolUsedDetail", { name, tool }),
+        warn: false,
+      };
+    }
     case "company_switched":
       return {
         labelKey: "audit.companySwitched",

@@ -90,7 +90,8 @@ export const DPA_COPY: Record<Lang, Copy> = {
             list: [
               "Google and Microsoft, which confirm who a person is at sign-in.",
               "Stripe, which takes card and Vipps payments under its own terms.",
-              "OpenAI, Anthropic or Google AI, used only when the Customer adds its own key for agents, or its own Gemini key for Ask.",
+              "Google AI, used only when the Customer adds its own Gemini key for Ask.",
+              "AI tools the Customer connects through MCP, such as Claude or Codex. They receive the workspace data they ask for, under the Customer's own account with that provider.",
               "The Customer's own webhook endpoints, which receive audit events only if the Customer adds them.",
             ],
           },
@@ -199,7 +200,8 @@ export const DPA_COPY: Record<Lang, Copy> = {
             list: [
               "Google og Microsoft, som bekrefter hvem en person er ved innlogging.",
               "Stripe, som tar kort- og Vipps-betaling etter egne vilkår.",
-              "OpenAI, Anthropic eller Google AI, bare når Kunden legger inn sin egen nøkkel til agenter, eller sin egen Gemini-nøkkel til Spør.",
+              "Google AI, bare når Kunden legger inn sin egen Gemini-nøkkel til Spør.",
+              "KI-verktøy som Kunden kobler til gjennom MCP, for eksempel Claude eller Codex. De får de opplysningene fra arbeidsområdet som de ber om, under Kundens egen konto hos den leverandøren.",
               "Kundens egne webhook-adresser, som får revisjonshendelser bare hvis Kunden legger dem til.",
             ],
           },

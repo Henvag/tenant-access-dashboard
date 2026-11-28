@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_admin
 from app.auth.audit import record_admin_event, record_role_change, record_user_access_change
+from app.ai_tools.tokens import revoke_tokens_of
 from app.auth.deletion import forget_person
 from app.auth.partners import MAX_OUTSIDE_ADMINS, count_outside_admins
 from app.db import get_db
@@ -152,7 +153,9 @@ async def _apply_disabled(
     actor_is_owner: bool,
     target_is_owner: bool,
     request: Request,
+    via: str | None = None,
 ) -> None:
+    """Switch a person off or on. ``via`` names the AI tool that asked, for the audit log."""
     currently_disabled = target.disabled_at is not None
     if currently_disabled == disabled:
         return
@@ -190,6 +193,9 @@ async def _apply_disabled(
                 )
         target.disabled_at = datetime.now(UTC)
         details = offboarding_details(actor, await end_app_sessions(db, target))
+        revoked = await revoke_tokens_of(db, target)
+        if revoked:
+            details["ai_tools_revoked"] = revoked
     else:
         if target.external and (
             await count_outside_admins(db, actor.tenant_id) >= MAX_OUTSIDE_ADMINS
@@ -204,6 +210,8 @@ async def _apply_disabled(
         if restored:
             details["apps"] = restored
 
+    if via:
+        details["via"] = via
     await provisioning.schedule_person(db, target)
     await record_user_access_change(
         db,

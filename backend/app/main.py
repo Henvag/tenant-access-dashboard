@@ -20,8 +20,8 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
+from app.api.ai_tools import router as ai_tools_router
 from app.api.apps import router as apps_router
-from app.api.agents import router as agents_router
 from app.api.ask import router as ask_router
 from app.api.audit import router as audit_router
 from app.api.auth import router as auth_router
@@ -40,6 +40,7 @@ from app.db import SessionLocal, engine
 from app.demo import enforce_demo_read_only
 from app.health import database_reachable
 from app.logging_config import configure_logging
+from app.mcp.server import router as mcp_router
 from app.observability import RequestIdMiddleware
 from app.rls_guard import ensure_rls_enforced
 from app.security_headers import SecurityHeadersMiddleware
@@ -96,7 +97,8 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(audit_router)
 app.include_router(apps_router)
-app.include_router(agents_router)
+app.include_router(ai_tools_router)
+app.include_router(mcp_router)
 app.include_router(ask_router)
 app.include_router(company_router)
 app.include_router(domains_router)
