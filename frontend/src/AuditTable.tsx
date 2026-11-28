@@ -313,7 +313,12 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         labelKey: "audit.aiToolCreated",
         tone: write ? "warn" : "accent",
         reason: { text: write ? t("reason.readWrite") : t("reason.readOnly"), tone: "neutral" },
-        sentence: t("audit.aiToolCreatedDetail", { name }),
+        sentence: t(
+          event.details?.connected_with === "oauth"
+            ? "audit.aiToolConnectedDetail"
+            : "audit.aiToolCreatedDetail",
+          { name },
+        ),
         warn: false,
       };
     }

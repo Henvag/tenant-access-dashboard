@@ -21,6 +21,9 @@ from app.auth.rls import set_tenant_rls
 from app.models import AiToolToken, Tenant, User, UserRole
 
 PREFIX = "ta_"
+# Refresh tokens and authorization codes from the OAuth flow carry their tenant too.
+REFRESH_PREFIX = "tar_"
+CODE_PREFIX = "tac_"
 # Active (not revoked) tokens a company may hold at once.
 MAX_TOKENS = 10
 EXPIRY_DAYS = (30, 90, 365)
@@ -28,8 +31,8 @@ EXPIRY_DAYS = (30, 90, 365)
 _TOUCH_EVERY = timedelta(minutes=1)
 
 
-def new_token(tenant_id: UUID) -> str:
-    return f"{PREFIX}{tenant_id.hex}_{secrets.token_urlsafe(32)}"
+def new_token(tenant_id: UUID, prefix: str = PREFIX) -> str:
+    return f"{prefix}{tenant_id.hex}_{secrets.token_urlsafe(32)}"
 
 
 def hash_token(raw: str) -> str:
@@ -40,10 +43,10 @@ def token_hint(raw: str) -> str:
     return raw[-4:]
 
 
-def tenant_of(raw: str) -> UUID | None:
-    if not raw.startswith(PREFIX):
+def tenant_of(raw: str, prefix: str = PREFIX) -> UUID | None:
+    if not raw.startswith(prefix):
         return None
-    tenant_hex, sep, secret = raw[len(PREFIX) :].partition("_")
+    tenant_hex, sep, secret = raw[len(prefix) :].partition("_")
     if not sep or len(tenant_hex) != 32 or len(secret) < 20:
         return None
     try:
@@ -89,6 +92,8 @@ async def authenticate(db: AsyncSession, raw: str) -> ToolCaller | None:
         return None
     now = datetime.now(UTC)
     if token_state(row, now) != "active":
+        return None
+    if row.access_expires_at is not None and row.access_expires_at <= now:
         return None
     user = row.user
     if user is None or user.tenant_id != tenant_id:

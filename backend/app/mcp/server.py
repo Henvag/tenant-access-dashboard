@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.ai_tools.tokens import ToolCaller, authenticate
+from app.mcp.oauth import www_authenticate
 from app.auth.audit import record_admin_event
 from app.billing.plans import retention_cutoff
 from app.db import get_db
@@ -395,11 +396,15 @@ def _rpc_error(msg_id: Any, code: int, message: str, http_status: int = 200) -> 
     )
 
 
-def _unauthorized(error: str = "invalid_token") -> JSONResponse:
+def _unauthorized(error: str | None = "invalid_token") -> JSONResponse:
+    """401 that points the client at the OAuth metadata (MCP authorization spec)."""
     return JSONResponse(
-        {"error": error, "error_description": "Use an AI tool token from Tenant Access (AI tools)."},
+        {
+            "error": error or "unauthorized",
+            "error_description": "Sign in through OAuth, or use an AI tool token from Tenant Access.",
+        },
         status_code=status.HTTP_401_UNAUTHORIZED,
-        headers={"WWW-Authenticate": f'Bearer realm="tenant-access", error="{error}"'},
+        headers={"WWW-Authenticate": www_authenticate(error)},
     )
 
 
@@ -454,7 +459,8 @@ async def mcp_post(request: Request, db: AsyncSession = Depends(get_db)) -> Resp
 
     raw = _bearer(request)
     if raw is None:
-        return _unauthorized("invalid_request")
+        # No token at all: the plain challenge, so clients start the OAuth flow.
+        return _unauthorized(None)
     caller = await authenticate(db, raw)
     if caller is None:
         await db.rollback()

@@ -40,6 +40,7 @@ from app.db import SessionLocal, engine
 from app.demo import enforce_demo_read_only
 from app.health import database_reachable
 from app.logging_config import configure_logging
+from app.mcp.oauth import router as mcp_oauth_router
 from app.mcp.server import router as mcp_router
 from app.observability import RequestIdMiddleware
 from app.rls_guard import ensure_rls_enforced
@@ -99,6 +100,7 @@ app.include_router(audit_router)
 app.include_router(apps_router)
 app.include_router(ai_tools_router)
 app.include_router(mcp_router)
+app.include_router(mcp_oauth_router)
 app.include_router(ask_router)
 app.include_router(company_router)
 app.include_router(domains_router)

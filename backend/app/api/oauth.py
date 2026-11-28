@@ -36,6 +36,7 @@ from app.models import (
     Tenant,
     User,
 )
+from app.mcp import oauth as mcp_oauth
 from app.oauth import keys
 from app.oauth.pending import PENDING_AUTHORIZE_KEY, PENDING_SAML_KEY, resume_path
 from app.oauth.service import (
@@ -70,11 +71,18 @@ async def openid_configuration() -> dict:
         "userinfo_endpoint": f"{base}/oauth/userinfo",
         "jwks_uri": f"{base}/.well-known/jwks.json",
         "response_types_supported": ["code"],
-        "grant_types_supported": ["authorization_code"],
+        "grant_types_supported": ["authorization_code", "refresh_token"],
+        # Dynamic registration is for MCP clients (Claude, ChatGPT, Codex); apps are
+        # still registered by an admin under Apps.
+        "registration_endpoint": f"{base}/oauth/register",
         "subject_types_supported": ["public"],
         "id_token_signing_alg_values_supported": [keys.ALG],
-        "scopes_supported": sorted(SUPPORTED_SCOPES),
-        "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post"],
+        "scopes_supported": sorted(SUPPORTED_SCOPES) + list(mcp_oauth.SCOPES),
+        "token_endpoint_auth_methods_supported": [
+            "client_secret_basic",
+            "client_secret_post",
+            "none",
+        ],
         "code_challenge_methods_supported": ["S256"],
         "claims_supported": [
             "sub",
@@ -136,6 +144,9 @@ async def authorize(request: Request, db: AsyncSession = Depends(get_db)):
     client_id = q.get("client_id", "")
     redirect_uri = q.get("redirect_uri", "")
     state = q.get("state")
+
+    if mcp_oauth.is_mcp_client_id(client_id):
+        return await mcp_oauth.authorize(request, db)
 
     client = await _resolve_client(db, client_id) if client_id else None
     if client is None:
@@ -289,8 +300,26 @@ async def token(
     code_verifier: str = Form(""),
     client_id: str | None = Form(None),
     client_secret: str | None = Form(None),
+    refresh_token: str = Form(""),
+    resource: str | None = Form(None),
     authorization: str | None = Header(None),
 ):
+    basic = _client_credentials(authorization, None, None)
+    mcp_cid = basic[0] if basic else client_id
+    if mcp_oauth.is_mcp_client_id(mcp_cid):
+        return await mcp_oauth.token(
+            request,
+            db,
+            grant_type=grant_type,
+            client_id=mcp_cid or "",
+            client_secret=basic[1] if basic else client_secret,
+            code=code,
+            redirect_uri=redirect_uri,
+            code_verifier=code_verifier,
+            refresh_token=refresh_token,
+            resource=resource,
+        )
+
     if grant_type != "authorization_code":
         return _token_error("unsupported_grant_type", "only authorization_code is supported")
 

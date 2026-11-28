@@ -1,4 +1,4 @@
-from app.models.ai_tool import AiToolToken
+from app.models.ai_tool import AiToolToken, McpAuthCode, McpClient
 from app.models.audit import AuditEvent, AuditEventType
 from app.models.domain import TenantDomain
 from app.models.oauth import (
@@ -28,6 +28,8 @@ __all__ = [
     "CompanyInviteToken",
     "IdentityMembership",
     "IdentityProvider",
+    "McpAuthCode",
+    "McpClient",
     "OAuthClient",
     "OAuthClientLookup",
     "OAuthCode",
