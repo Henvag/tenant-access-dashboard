@@ -76,6 +76,11 @@ The landing page has two dark surfaces, the Security section and the featured (T
 - No one-sided accent bars on cards, nav items or notices.
 - Group figures in one container split by 1px dividers, label over number, no icon. Never a row of
   separate cards with an icon in a tinted square.
+- A figure only gets a caption when it says something the label doesn't ("Signed in at least once"),
+  never a restatement ("Admins: can manage this workspace").
+- A number that changes over time shows its recent history from real data: "Active this week" has
+  seven thin `--accent` bars, people who signed in each day. Days older than the loaded audit rows
+  are drawn as a dashed outline, never as zero. No decorative sparklines.
 
 ## Layout
 
@@ -96,7 +101,7 @@ The landing page has two dark surfaces, the Security section and the featured (T
 ## Landing navigation
 
 - A sticky bar on the page ground with one bottom rule and no blur: the mark and name, links to the
-  sections in the same order as they appear on the page (How it works, Apps, Security, Pricing, FAQ), the
+  sections in the same order as they appear on the page (How it works, Apps, AI, Security, Pricing, FAQ), the
   EN/NO switch, a quiet "Sign in" link and the one dark button, "Explore the live demo".
 - The link of the section on screen carries `aria-current` and is drawn in `--ink` with a 2px `--accent`
   rule on the bar's bottom edge. The others are `--muted`.
@@ -113,6 +118,13 @@ The landing page has two dark surfaces, the Security section and the featured (T
     scrolling the page, and whenever keyboard focus is inside it.
   - With reduced motion it goes and comes back at once instead of sliding. Its actions still stay put.
   - Never hide it for good: it holds the section links and Sign in.
+
+## Landing hero and AI
+
+- The hero is as tall as its copy. On wide screens the sign-in card starts level with the headline,
+  not centred against it, so no empty band opens before How it works.
+- One AI section, "Ask about your company": the built-in Ask clip first, then "From your own AI
+  assistant" with the MCP points and connector URL. Don't split it into two sections again.
 
 ## Landing pricing
 
