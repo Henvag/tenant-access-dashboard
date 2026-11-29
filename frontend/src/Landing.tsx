@@ -10,6 +10,7 @@ import {
 } from "./api";
 import AppMark from "./AppMark";
 import BrandMark from "./BrandMark";
+import CopyButton from "./CopyButton";
 import { AppDenial, messageForAppDenial, messageForAuthError, workspaceLabel } from "./format";
 import { TKey, useLang } from "./i18n";
 import { pagePath } from "./routes";
@@ -43,6 +44,7 @@ type Props = {
 const SECTIONS = [
   { id: "how", label: "landing.nav.how" },
   { id: "apps", label: "landing.nav.apps" },
+  { id: "ai", label: "landing.nav.ai" },
   { id: "security", label: "landing.nav.security" },
   { id: "pricing", label: "landing.nav.pricing" },
   { id: "faq", label: "landing.nav.faq" },
@@ -52,7 +54,10 @@ type SectionId = (typeof SECTIONS)[number]["id"];
 
 const APPS = ["Grafana", "Gitea", "Outline", "BookStack", "Portainer"];
 
-const FAQ = [1, 2, 3, 4, 5, 6, 7] as const;
+const FAQ = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+
+const MCP_URL = "https://tenantaccess.me/mcp";
+const MCP_DOCS = "https://github.com/Henvag/tenant-access-dashboard/blob/main/docs/mcp.md";
 
 export default function Landing({
   initialErrorCode,
@@ -271,6 +276,36 @@ export default function Landing({
           </span>
           {t("landing.apps.accounts")}
         </p>
+      </section>
+
+      <section className="landing-section" id="ai" aria-labelledby="ai-title">
+        <SectionHead id="ai-title" title={t("landing.ai.title")} lede={t("landing.ai.lede")} />
+        <div className="ai-layout">
+          <ul className="ai-points">
+            {(["signin", "scope", "offboard", "logged"] as const).map((key) => (
+              <li key={key}>
+                <strong>{t(`landing.ai.${key}.title`)}</strong>
+                <p>{t(`landing.ai.${key}.body`)}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="ai-example">
+            <p className="ai-example-head">{t("landing.ai.examples")}</p>
+            <ul className="ai-prompts">
+              {([1, 2, 3] as const).map((n) => (
+                <li key={n}>{t(`landing.ai.prompt${n}`)}</li>
+              ))}
+            </ul>
+            <p className="ai-example-head">{t("landing.ai.connect")}</p>
+            <div className="ai-url">
+              <code className="mono">{MCP_URL}</code>
+              <CopyButton value={MCP_URL} />
+            </div>
+            <a className="ai-docs" href={MCP_DOCS}>
+              {t("landing.ai.docs")}
+            </a>
+          </div>
+        </div>
       </section>
 
       <section className="landing-night" id="security" aria-labelledby="security-title">
