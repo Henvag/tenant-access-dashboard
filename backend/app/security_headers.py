@@ -5,6 +5,8 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import ASGIApp
 
+from app.config import settings
+
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     def __init__(self, app: ASGIApp) -> None:
@@ -24,4 +26,13 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "Permissions-Policy",
             "camera=(), microphone=(), geolocation=()",
         )
+        # A small policy that breaks nothing on the pages we serve: no framing, no
+        # plugins, and no <base> tag that could point relative links elsewhere.
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+        )
+        if settings.is_production:
+            # Browsers then refuse plain HTTP to this site for a year.
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         return response

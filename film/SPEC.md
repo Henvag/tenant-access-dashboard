@@ -8,8 +8,8 @@ LOOK:
 - Ground #f0f2f2 (the product's --surface-2), flat, no texture.
 - Ink #111418, muted #5f6670, one word in --danger #b42318 ("refusal"). No teal outside the product's own UI.
 - Type: Schibsted Grotesk only. Lines 50 px / 600 / -0.02em / line-height 1.12; quiet line 28 px / 400 / muted. End card wordmark 72 px / 600; CTA 28 px / 500.
-- Medium: the real product UI, captured at 2x from the demo company (scripts in the PR). Window 1176 x 735 at x 648, y 173, radius 12, shadow 0 1px 2px rgba(17,20,24,.06) + 0 18px 48px rgba(17,20,24,.10). No border.
-- Left column x 192 to 600 holds one line at a time, vertically centred.
+- Medium: the real product UI, captured at 2x from the demo company (scripts in the PR). Window 1320 x 825 at x 552, y 128 (enlarged 2026-11-29 so the UI fills more of the frame), radius 12, shadow 0 1px 2px rgba(17,20,24,.06) + 0 18px 48px rgba(17,20,24,.10). No border.
+- Left column x 120 to 504 holds one line at a time (46px), vertically centred.
 
 OBJECTS:
 - The app window: the real dashboard, sidebar included, so it reads as software without a label.

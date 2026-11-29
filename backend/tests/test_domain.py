@@ -39,3 +39,18 @@ def test_consumer_mailboxes_get_a_private_workspace_key():
     assert workspace_domain_from_claims("ada@googlemail.com", None) == "ada@gmail.com"
     assert workspace_domain_from_claims("bob@hotmail.com", None) == "bob@outlook.com"
     assert workspace_domain_from_claims("bob@acme.com", None) == "acme.com"
+
+
+@pytest.mark.parametrize(
+    "email",
+    ["kari@hotmail.no", "ola@live.no", "per@yahoo.no", "a@outlook.dk", "b@yahoo.co.uk", "c@gmx.de", "d@online.no", "e@icloud.com", "f@proton.me"],
+)
+def test_more_consumer_mailboxes_get_a_private_workspace(email):
+    # Otherwise the first hotmail.no user could register "hotmail.no" as a company
+    # and every other hotmail.no user would sign in to it.
+    assert workspace_domain_from_claims(email, None) == email
+
+
+@pytest.mark.parametrize("email,domain", [("ada@live-nation.no", "live-nation.no"), ("ada@yahoo.acme.no", "yahoo.acme.no"), ("ada@liveit.no", "liveit.no")])
+def test_company_domains_that_look_similar_stay_companies(email, domain):
+    assert workspace_domain_from_claims(email, None) == domain

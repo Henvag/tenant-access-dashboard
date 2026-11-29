@@ -33,7 +33,8 @@ The palette is called Fjord: pale green-grey grounds, near-black type and one de
 | `--ink-2` | `#29332f` | Leads and body copy under a heading |
 | `--muted` | `#56625e` | Secondary text (5.9:1 on `--bg`) |
 | `--line` | `#dbe2e0` | Borders and row rules |
-| `--line-strong` | `#c2cbc8` | Secondary button borders, hovered cards |
+| `--line-strong` | `#c2cbc8` | Secondary button borders, hovered cards, scrollbar thumbs |
+| `--placeholder` | `#6b7672` | Placeholder text in inputs (4.7:1 on white) |
 | `--accent` | `#0a6455` | Links, focus rings, the brand mark, data that matters |
 | `--accent-soft` | `#e1efea` | Accent pills and step numbers |
 | `--danger` | `#b42318` | Refusals and destructive actions only |
@@ -61,6 +62,10 @@ The landing page has two dark surfaces, the Security section and the featured (T
 - One status colour per row. A refusal reason is red text, an ordinary reason is plain text.
 - Avatars are neutral initials. No colour per person.
 - No gradients on grounds, buttons, cards or placeholders. No glows, glass or backdrop blur.
+- The parts the browser draws carry the palette too: text selection is `--accent-soft` (a darker green
+  on night), the caret is `--accent`, scrollbars are `--line-strong` on transparent, and selects use
+  our own chevron instead of the platform arrow. (From [impeccable](https://github.com/pbakaus/impeccable)'s
+  craft floor: these are the cheapest sign a page was built rather than assembled.)
 
 ## Shape
 
@@ -71,6 +76,11 @@ The landing page has two dark surfaces, the Security section and the featured (T
 - No one-sided accent bars on cards, nav items or notices.
 - Group figures in one container split by 1px dividers, label over number, no icon. Never a row of
   separate cards with an icon in a tinted square.
+- A figure only gets a caption when it says something the label doesn't ("Signed in at least once"),
+  never a restatement ("Admins: can manage this workspace").
+- A number that changes over time shows its recent history from real data: "Active this week" has
+  seven thin `--accent` bars, people who signed in each day. Days older than the loaded audit rows
+  are drawn as a dashed outline, never as zero. No decorative sparklines.
 
 ## Layout
 
@@ -82,11 +92,16 @@ The landing page has two dark surfaces, the Security section and the featured (T
 - Tables use 12px grey sentence-case headers and 1px row rules. No zebra stripes, no header band.
 - Every view must work at 390px wide with no horizontal page scroll. Wide tables scroll inside
   `.table-wrap`.
+- On a phone the dashboard nav is one row that scrolls sideways, with the current page kept in view.
+- Explanations under a card title stop at 72ch, and forms at 36rem. A label never runs the full
+  width of a wide screen.
+- Say a thing once. A row's state goes in one place (the Activity column, or a pill by the name when
+  that column is hidden), and the owner's role pill says "Owner", not "Admin".
 
 ## Landing navigation
 
 - A sticky bar on the page ground with one bottom rule and no blur: the mark and name, links to the
-  sections in the same order as they appear on the page (How it works, Apps, Security, Pricing, FAQ), the
+  sections in the same order as they appear on the page (How it works, Apps, AI, Security, Pricing, FAQ), the
   EN/NO switch, a quiet "Sign in" link and the one dark button, "Explore the live demo".
 - The link of the section on screen carries `aria-current` and is drawn in `--ink` with a 2px `--accent`
   rule on the bar's bottom edge. The others are `--muted`.
@@ -103,6 +118,13 @@ The landing page has two dark surfaces, the Security section and the featured (T
     scrolling the page, and whenever keyboard focus is inside it.
   - With reduced motion it goes and comes back at once instead of sliding. Its actions still stay put.
   - Never hide it for good: it holds the section links and Sign in.
+
+## Landing hero and AI
+
+- The hero is as tall as its copy. On wide screens the sign-in card starts level with the headline,
+  not centred against it, so no empty band opens before How it works.
+- One AI section, "Ask about your company": the built-in Ask clip first, then "From your own AI
+  assistant" with the MCP points and connector URL. Don't split it into two sections again.
 
 ## Landing pricing
 

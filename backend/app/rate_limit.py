@@ -12,9 +12,10 @@ from app.http_client import client_ip
 
 
 class SlidingWindowLimiter:
-    def __init__(self, *, limit: int, window_seconds: float) -> None:
+    def __init__(self, *, limit: int, window_seconds: float, max_keys: int = 10_000) -> None:
         self.limit = limit
         self.window = window_seconds
+        self.max_keys = max_keys
         self._hits: dict[str, deque[float]] = defaultdict(deque)
         self._lock = Lock()
 
@@ -28,7 +29,15 @@ class SlidingWindowLimiter:
             if len(bucket) >= self.limit:
                 return False
             bucket.append(now)
+            if len(self._hits) > self.max_keys:
+                self._sweep(cutoff)
             return True
+
+    def _sweep(self, cutoff: float) -> None:
+        # Drop addresses with no hits in the window, so a flood from many
+        # addresses can't grow this dict until the process runs out of memory.
+        for key in [k for k, b in self._hits.items() if not b or b[-1] < cutoff]:
+            del self._hits[key]
 
     def reset(self) -> None:
         with self._lock:

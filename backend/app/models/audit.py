@@ -4,7 +4,7 @@ import enum
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, func
+from sqlalchemy import BigInteger, DateTime, Enum, ForeignKey, String, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -38,6 +38,13 @@ class AuditEventType(str, enum.Enum):
     company_switched = "company_switched"
     user_deleted = "user_deleted"
     app_account_changed = "app_account_changed"
+    ai_tool_created = "ai_tool_created"
+    ai_tool_revoked = "ai_tool_revoked"
+    ai_tool_used = "ai_tool_used"
+    ai_action_requested = "ai_action_requested"
+    ai_action_rejected = "ai_action_rejected"
+    ai_tool_changed = "ai_tool_changed"
+    ai_approval_changed = "ai_approval_changed"
 
 
 class AuditEvent(Base):
@@ -72,6 +79,9 @@ class AuditEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    # Hash chain per company (app/auth/audit_chain.py). None for the demo company.
+    chain_seq: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    chain_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     tenant: Mapped["Tenant"] = relationship()
     user: Mapped["User | None"] = relationship()

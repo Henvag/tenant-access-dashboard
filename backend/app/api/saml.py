@@ -68,18 +68,20 @@ async def _saml_client(db: AsyncSession, client_id: str) -> OAuthClient | None:
 
 @router.get("/{client_id}/metadata")
 async def metadata(client_id: str, db: AsyncSession = Depends(get_db)) -> Response:
-    cert = await certs.signing_cert(db)
-    if await _saml_client(db, client_id) is None:
+    client = await _saml_client(db, client_id)
+    if client is None:
         return Response(status_code=status.HTTP_404_NOT_FOUND)
+    cert = await certs.signing_cert(db, client.tenant_id)
     body = idp_metadata(cert=cert, entity_id=entity_id(client_id), sso_url=sso_url(client_id))
     return Response(body, media_type="application/samlmetadata+xml")
 
 
 @router.get("/{client_id}/certificate.pem")
 async def certificate(client_id: str, db: AsyncSession = Depends(get_db)) -> Response:
-    cert = await certs.signing_cert(db)
-    if await _saml_client(db, client_id) is None:
+    client = await _saml_client(db, client_id)
+    if client is None:
         return Response(status_code=status.HTTP_404_NOT_FOUND)
+    cert = await certs.signing_cert(db, client.tenant_id)
     return Response(
         cert.certificate_pem,
         media_type="application/x-pem-file",
@@ -115,7 +117,6 @@ async def sso_post(
 @router.get("/{client_id}/sso")
 async def sso_redirect(client_id: str, request: Request, db: AsyncSession = Depends(get_db)):
     """HTTP-Redirect binding: SAMLRequest is DEFLATE + base64 in the query."""
-    cert = await certs.signing_cert(db)
     client = await _saml_client(db, client_id)
     if client is None:
         return _frontend({"error": "app_unknown_client"})
@@ -136,17 +137,16 @@ async def sso_redirect(client_id: str, request: Request, db: AsyncSession = Depe
         "r": authn.id,
         "s": (q.get("RelayState") or "")[:_MAX_RELAY_STATE],
     }
-    return await _complete(request, db, client, cert, pending)
+    return await _complete(request, db, client, pending)
 
 
 @router.get("/{client_id}/launch")
 async def launch(client_id: str, request: Request, db: AsyncSession = Depends(get_db)):
     """Open the app from the dashboard: an unsolicited (IdP-initiated) response."""
-    cert = await certs.signing_cert(db)
     client = await _saml_client(db, client_id)
     if client is None:
         return _frontend({"error": "app_unknown_client"})
-    return await _complete(request, db, client, cert, {"c": client.client_id, "r": None, "s": ""})
+    return await _complete(request, db, client, {"c": client.client_id, "r": None, "s": ""})
 
 
 @router.get("/continue")
@@ -156,12 +156,11 @@ async def resume(request: Request, db: AsyncSession = Depends(get_db)):
     if not isinstance(pending, dict) or not pending.get("c"):
         request.session.pop(PENDING_SAML_KEY, None)
         return _frontend({})
-    cert = await certs.signing_cert(db)
     client = await _saml_client(db, str(pending["c"]))
     if client is None:
         request.session.pop(PENDING_SAML_KEY, None)
         return _frontend({"error": "app_unknown_client"})
-    return await _complete(request, db, client, cert, pending)
+    return await _complete(request, db, client, pending)
 
 
 def _park(request: Request, client: OAuthClient, pending: dict) -> RedirectResponse:
@@ -193,7 +192,6 @@ async def _complete(
     request: Request,
     db: AsyncSession,
     client: OAuthClient,
-    cert: certs.SigningCert,
     pending: dict,
 ):
     identities = read_login_session(request.session)
@@ -215,6 +213,8 @@ async def _complete(
         return await _deny(request, db, client, "app_not_set_up", user)
 
     request.session.pop(PENDING_SAML_KEY, None)
+    # Each company signs with its own key (app/saml/certs.py).
+    cert = await certs.signing_cert(db, client.tenant_id)
     first, last = split_name(user.display_name, user.email)
     nameid_kind = client.saml_nameid or "email"
     tenant = await db.scalar(select(Tenant).where(Tenant.id == client.tenant_id))

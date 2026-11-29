@@ -95,6 +95,13 @@ export type AuditEventType =
   | "company_switched"
   | "user_deleted"
   | "app_account_changed"
+  | "ai_tool_created"
+  | "ai_tool_revoked"
+  | "ai_tool_used"
+  | "ai_action_requested"
+  | "ai_action_rejected"
+  | "ai_tool_changed"
+  | "ai_approval_changed"
   | "app_login"
   | "app_login_denied";
 
@@ -371,6 +378,21 @@ export function listAuditEvents(limit = 50): Promise<AuditEvent[]> {
 }
 
 /** Download every audit row the plan keeps as a CSV file. */
+export type AuditChainCheck = {
+  ok: boolean;
+  demo: boolean;
+  checked: number;
+  head_seq: number;
+  head_hash: string | null;
+  broken_at: number | null;
+  problem: "changed" | "missing" | null;
+  unsealed: number;
+};
+
+export function verifyAuditChain(): Promise<AuditChainCheck> {
+  return request<AuditChainCheck>("/audit/verify");
+}
+
 export async function downloadAuditCsv(): Promise<void> {
   const response = await fetch(`${API_BASE}/audit/export.csv`, {
     cache: "no-store",
@@ -554,55 +576,103 @@ export function openBillingPortal(): Promise<{ url: string }> {
   return request<{ url: string }>("/billing/portal", { method: "POST" });
 }
 
-export type AgentProvider = "openai" | "anthropic";
-
-export type TeamAgent = {
+export type AiTool = {
   id: string;
   name: string;
-  provider: AgentProvider;
-  model: string;
+  owner_email: string;
+  owner_name: string | null;
+  mine: boolean;
+  can_write: boolean;
+  allowed_tools: string[] | null;
+  via_oauth: boolean;
   key_hint: string;
-  access_policy: AccessPolicy;
-  position: number;
+  state: "active" | "expired" | "revoked";
+  created_at: string;
+  expires_at: string;
+  last_used_at: string | null;
 };
 
-export type AgentInput = {
-  name: string;
-  provider: AgentProvider;
-  model: string;
-  api_key: string;
-  access_policy: "everyone" | "admins";
+export type AiToolList = {
+  mcp_url: string;
+  max_tokens: number;
+  tools: AiTool[];
+  mcp_tools: { name: string; write: boolean }[];
+  approval_required: boolean;
 };
 
-export function listAgents(): Promise<TeamAgent[]> {
-  return request<TeamAgent[]>("/agents");
+export function setAiApproval(approval_required: boolean): Promise<{ approval_required: boolean }> {
+  return request<{ approval_required: boolean }>("/ai-tools/approval", {
+    method: "PUT",
+    body: JSON.stringify({ approval_required }),
+  });
 }
 
-export function createAgent(input: AgentInput): Promise<TeamAgent> {
-  return request<TeamAgent>("/agents", {
+export type AiToolCreated = AiTool & { token: string; mcp_url: string };
+
+export function listAiTools(): Promise<AiToolList> {
+  return request<AiToolList>("/ai-tools");
+}
+
+export function createAiTool(input: {
+  name: string;
+  can_write: boolean;
+  expires_in_days: number;
+  allowed_tools: string[] | null;
+}): Promise<AiToolCreated> {
+  return request<AiToolCreated>("/ai-tools", {
     method: "POST",
     body: JSON.stringify(input),
   });
 }
 
-export function deleteAgent(id: string): Promise<void> {
-  return request<void>(`/agents/${id}`, { method: "DELETE" });
+export function revokeAiTool(id: string): Promise<void> {
+  return request<void>(`/ai-tools/${id}`, { method: "DELETE" });
 }
 
-export function sendAgentMessage(
-  id: string,
-  messages: { role: "user" | "assistant"; content: string }[],
-): Promise<{ content: string }> {
-  return request<{ content: string }>(`/agents/${id}/chat`, {
-    method: "POST",
-    body: JSON.stringify({ messages }),
+export function limitAiTool(id: string, allowed_tools: string[] | null): Promise<AiTool> {
+  return request<AiTool>(`/ai-tools/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ allowed_tools }),
   });
+}
+
+export type AiToolRequest = {
+  id: string;
+  action: "deactivate_user";
+  tool_name: string;
+  requested_by: string | null;
+  target_email: string;
+  target_name: string | null;
+  state: "pending" | "approved" | "rejected" | "expired";
+  created_at: string;
+  expires_at: string;
+  decided_at: string | null;
+  decided_by: string | null;
+};
+
+export function listAiToolRequests(): Promise<AiToolRequest[]> {
+  return request<AiToolRequest[]>("/ai-tools/requests");
+}
+
+export type BulkResult = { done: number; failed: { email: string; reason: string }[] };
+
+export function decideAllAiToolRequests(decision: "approve" | "reject"): Promise<BulkResult> {
+  return request<BulkResult>(`/ai-tools/requests/${decision}-all`, { method: "POST" });
+}
+
+export function decideAiToolRequest(id: string, decision: "approve" | "reject"): Promise<AiToolRequest> {
+  return request<AiToolRequest>(`/ai-tools/requests/${id}/${decision}`, { method: "POST" });
 }
 
 export type AskStatus = {
   configured: boolean;
+  enabled?: boolean;
+  source?: "builtin" | "own_key" | null;
   model: string | null;
   key_hint: string | null;
+  used_today?: number | null;
+  daily_limit?: number | null;
+  can_turn_off?: boolean;
 };
 
 export function getAskStatus(): Promise<AskStatus> {
@@ -618,6 +688,13 @@ export function configureAsk(input: { api_key: string; model: string }): Promise
 
 export function clearAsk(): Promise<void> {
   return request<void>("/ask", { method: "DELETE" });
+}
+
+export function setAskEnabled(enabled: boolean): Promise<AskStatus> {
+  return request<AskStatus>("/ask/enabled", {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
 }
 
 export function sendAskMessage(

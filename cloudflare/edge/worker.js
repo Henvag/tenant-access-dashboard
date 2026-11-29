@@ -22,6 +22,8 @@ const PAGES = new Set([
   "/personvern",
   "/dpa",
   "/databehandleravtale",
+  "/terms",
+  "/vilkar",
   "/no/guider",
   "/no/guider/stenge-tilgang-ansatt-slutter",
   "/no/guider/grafana-innlogging-microsoft-365",

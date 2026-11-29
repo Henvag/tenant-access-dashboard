@@ -20,8 +20,8 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
+from app.api.ai_tools import router as ai_tools_router
 from app.api.apps import router as apps_router
-from app.api.agents import router as agents_router
 from app.api.ask import router as ask_router
 from app.api.audit import router as audit_router
 from app.api.auth import router as auth_router
@@ -35,11 +35,14 @@ from app.api.saml import router as saml_router
 from app.api.users import router as users_router
 from app.api.webhooks import router as webhooks_router
 from app.auth.oidc import create_oauth
+from app.body_limit import BodyLimitMiddleware
 from app.config import STATIC_DIR, settings
 from app.db import SessionLocal, engine
 from app.demo import enforce_demo_read_only
 from app.health import database_reachable
 from app.logging_config import configure_logging
+from app.mcp.oauth import router as mcp_oauth_router
+from app.mcp.server import router as mcp_router
 from app.observability import RequestIdMiddleware
 from app.rls_guard import ensure_rls_enforced
 from app.security_headers import SecurityHeadersMiddleware
@@ -72,6 +75,10 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Tenant Access Dashboard",
     lifespan=lifespan,
+    # The interactive API docs list every route and its parameters; not needed in production.
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
     # Applies to every route: a demo session can read but never write.
     dependencies=[Depends(enforce_demo_read_only)],
 )
@@ -90,13 +97,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(SecurityHeadersMiddleware)
-# Outermost: assign/echo X-Request-ID and emit structured access logs.
+# Assign/echo X-Request-ID and emit structured access logs.
 app.add_middleware(RequestIdMiddleware)
+# Outermost, so an oversized body is refused before any other layer reads it.
+app.add_middleware(BodyLimitMiddleware)
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(audit_router)
 app.include_router(apps_router)
-app.include_router(agents_router)
+app.include_router(ai_tools_router)
+app.include_router(mcp_router)
+app.include_router(mcp_oauth_router)
 app.include_router(ask_router)
 app.include_router(company_router)
 app.include_router(domains_router)
@@ -148,6 +159,8 @@ PAGES = {
     "personvern": "personvern/index.html",
     "dpa": "dpa/index.html",
     "databehandleravtale": "databehandleravtale/index.html",
+    "terms": "terms/index.html",
+    "vilkar": "vilkar/index.html",
     # Norwegian guides (frontend/src/guides.ts).
     "no/guider": "no/guider/index.html",
     "no/guider/stenge-tilgang-ansatt-slutter": "no/guider/stenge-tilgang-ansatt-slutter/index.html",

@@ -17,7 +17,7 @@ from app.api.deps import require_admin
 from app.auth.audit import record_admin_event
 from app.auth.rls import set_tenant_rls
 from app.db import get_db
-from app.domain import CONSUMER_DOMAINS, is_personal_workspace, normalize_workspace_domain
+from app.domain import is_consumer_domain, is_personal_workspace, normalize_workspace_domain
 from app.models import AuditEventType, Tenant, TenantDomain, User
 
 router = APIRouter(prefix="/company", tags=["domains"])
@@ -152,7 +152,7 @@ async def add_domain(
         domain = normalize_workspace_domain(body.domain)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
-    if domain in CONSUMER_DOMAINS:
+    if is_consumer_domain(domain):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="domain_consumer")
     if domain == tenant.workspace_domain:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="domain_exists")

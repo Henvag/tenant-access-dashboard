@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AuditEvent,
   Company,
   downloadAuditCsv,
+  verifyAuditChain,
+  type AuditChainCheck,
   ensureCompanyInvite,
   fetchCompanyLogo,
   listAuditEvents,
@@ -14,7 +16,7 @@ import {
   switchCompany,
   TenantUser,
 } from "./api";
-import AgentsPanel from "./AgentsPanel";
+import AiToolsPanel from "./AiToolsPanel";
 import AppsPanel from "./AppsPanel";
 import AppTiles from "./AppTiles";
 import AskPanel from "./AskPanel";
@@ -55,19 +57,24 @@ import DomainsPanel from "./DomainsPanel";
 import OrganizationPanel from "./OrganizationPanel";
 import PartnersPanel from "./PartnersPanel";
 import StatCard from "./StatCard";
+import WeekActivity from "./WeekActivity";
 import UserTable from "./UserTable";
 import WebhooksPanel from "./WebhooksPanel";
 
-type View = "overview" | "ask" | "people" | "apps" | "agents" | "organization" | "audit" | "billing";
+/** Audit rows loaded for Overview: recent activity and the 7-day bars. The API allows 200. */
+const AUDIT_LOAD = 200;
+const AUDIT_POLL_MS = 30_000;
+
+type View = "overview" | "ask" | "people" | "apps" | "ai-tools" | "organization" | "audit" | "billing";
 type RoleFilter = "all" | "admin" | "user";
 
-const VIEWS: View[] = ["overview", "ask", "people", "apps", "agents", "organization", "audit", "billing"];
+const VIEWS: View[] = ["overview", "ask", "people", "apps", "ai-tools", "organization", "audit", "billing"];
 
 function viewFromUrl(isAdmin: boolean): View {
   const raw = new URLSearchParams(window.location.search).get("view");
   if (!raw || !VIEWS.includes(raw as View)) return "overview";
   const next = raw as View;
-  if (!isAdmin && next !== "overview" && next !== "ask" && next !== "agents") return "overview";
+  if (!isAdmin && next !== "overview" && next !== "ask") return "overview";
   return next;
 }
 
@@ -112,7 +119,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
       const view = (event as CustomEvent<{ view?: string }>).detail?.view;
       if (!view || !VIEWS.includes(view as View)) return;
       const next = view as View;
-      if (!isAdmin && next !== "overview" && next !== "ask" && next !== "agents") return;
+      if (!isAdmin && next !== "overview" && next !== "ask") return;
       setView(next);
     }
     window.addEventListener("tenant-access:navigate", onNavigate);
@@ -131,7 +138,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
     setLoadingAudit(true);
     setErrorCode(null);
     try {
-      const [nextUsers, nextEvents] = await Promise.all([listUsers(), listAuditEvents(50)]);
+      const [nextUsers, nextEvents] = await Promise.all([listUsers(), listAuditEvents(AUDIT_LOAD)]);
       setUsers(nextUsers);
       setEvents(nextEvents);
     } catch (err) {
@@ -147,6 +154,27 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
   useEffect(() => {
     void refresh();
   }, []);
+
+  // The audit log is not pushed live: reload it quietly every 30 seconds while the
+  // Audit page is open and the browser tab is visible, and when the tab comes back.
+  function reloadAudit() {
+    if (!isAdmin) return;
+    void listAuditEvents(AUDIT_LOAD).then(setEvents).catch(() => undefined);
+  }
+  useEffect(() => {
+    if (view !== "audit" || !isAdmin) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") reloadAudit();
+    }, AUDIT_POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reloadAudit();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [view, isAdmin]);
 
   // Partner mode: companies this sign-in belongs to. One means no switcher.
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -169,6 +197,19 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
       setSwitchError(true);
     }
   }
+
+  // On a phone the nav is one sideways-scrolling row; keep the current page's item in it.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>(".nav-item.active");
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    const left = active.offsetLeft - nav.offsetLeft;
+    const right = left + active.offsetWidth;
+    if (left < nav.scrollLeft || right > nav.scrollLeft + nav.clientWidth) {
+      nav.scrollLeft = left - 16;
+    }
+  }, [view]);
 
   useEffect(() => {
     if (!me.has_logo) {
@@ -231,8 +272,8 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
           ? t("nav.people")
           : view === "apps"
             ? t("nav.apps")
-            : view === "agents"
-              ? t("nav.agents")
+            : view === "ai-tools"
+              ? t("nav.aiTools")
               : view === "organization"
                 ? t("nav.organization")
                 : view === "billing"
@@ -280,7 +321,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
           ) : null}
         </div>
 
-        <nav className="nav" aria-label={t("nav.label")}>
+        <nav className="nav" ref={navRef} aria-label={t("nav.label")}>
           <button
             type="button"
             className={view === "overview" ? "nav-item active" : "nav-item"}
@@ -296,14 +337,6 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
           >
             <IconAsk />
             {t("nav.ask")}
-          </button>
-          <button
-            type="button"
-            className={view === "agents" ? "nav-item active" : "nav-item"}
-            onClick={() => setView("agents")}
-          >
-            <IconSparkle />
-            {t("nav.agents")}
           </button>
           {isAdmin ? (
             <>
@@ -323,6 +356,14 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
               >
                 <IconPlug />
                 {t("nav.apps")}
+              </button>
+              <button
+                type="button"
+                className={view === "ai-tools" ? "nav-item active" : "nav-item"}
+                onClick={() => setView("ai-tools")}
+              >
+                <IconSparkle />
+                {t("nav.aiTools")}
               </button>
               <button
                 type="button"
@@ -362,10 +403,11 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
                 {actorIsOwner ? (
                   <IconShield width={12} height={12} className="me-role-icon" />
                 ) : null}
-                {isAdmin ? t("role.admin") : t("role.member")}
-                {actorIsOwner ? (
-                  <span className="me-owner-hint">{t("role.ownerLabel")}</span>
-                ) : null}
+                {actorIsOwner
+                  ? t("role.ownerLabel")
+                  : isAdmin
+                    ? t("role.admin")
+                    : t("role.member")}
               </span>
             </div>
           </div>
@@ -450,8 +492,8 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
             initialConfigured={askConfigured}
             onConfiguredChange={setAskConfigured}
           />
-        ) : view === "agents" ? (
-          <AgentsPanel isAdmin={isAdmin} tenantName={me.tenant_name} />
+        ) : view === "ai-tools" && isAdmin ? (
+          <AiToolsPanel />
         ) : view === "organization" ? (
           <>
             <OrganizationPanel
@@ -506,21 +548,14 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
                 value={pendingPeople ? "-" : stats.total}
                 hint={t("stats.peopleHint")}
               />
-              <StatCard
-                label={t("stats.admins")}
-                value={pendingPeople ? "-" : stats.admins}
-                hint={t("stats.adminsHint")}
-              />
-              <StatCard
-                label={t("stats.members")}
-                value={pendingPeople ? "-" : stats.members}
-                hint={t("stats.membersHint")}
-              />
+              <StatCard label={t("stats.admins")} value={pendingPeople ? "-" : stats.admins} />
+              <StatCard label={t("stats.members")} value={pendingPeople ? "-" : stats.members} />
               <StatCard
                 label={t("stats.active")}
                 value={pendingPeople ? "-" : stats.activeWeek}
-                hint={t("stats.activeHint")}
-              />
+              >
+                {events ? <WeekActivity events={events} complete={events.length < AUDIT_LOAD} /> : null}
+              </StatCard>
             </section>
 
             <AppTiles refreshKey={tilesKey} signedInEmail={me.email} />
@@ -604,11 +639,11 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
                   setUsers((current) =>
                     (current ?? []).map((u) => (u.id === updated.id ? updated : u)),
                   );
-                  void listAuditEvents(50).then(setEvents).catch(() => undefined);
+                  void listAuditEvents(AUDIT_LOAD).then(setEvents).catch(() => undefined);
                 }}
                 onUserDeleted={(userId) => {
                   setUsers((current) => (current ?? []).filter((u) => u.id !== userId));
-                  void listAuditEvents(50).then(setEvents).catch(() => undefined);
+                  void listAuditEvents(AUDIT_LOAD).then(setEvents).catch(() => undefined);
                 }}
                 emptyTitle={isFiltering ? t("people.noMatches") : t("people.emptyTitle")}
                 emptyBody={isFiltering ? t("people.noMatchesBody") : t("people.emptyBody")}
@@ -618,7 +653,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
           {actorIsOwner ? (
             <PartnersPanel
               tenantName={me.tenant_name}
-              onChange={() => void listAuditEvents(50).then(setEvents).catch(() => undefined)}
+              onChange={() => void listAuditEvents(AUDIT_LOAD).then(setEvents).catch(() => undefined)}
             />
           ) : null}
           </>
@@ -631,7 +666,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
             onUpgrade={() => setView("billing")}
             onChanged={() => {
               setTilesKey((k) => k + 1);
-              void listAuditEvents(50).then(setEvents).catch(() => undefined);
+              void listAuditEvents(AUDIT_LOAD).then(setEvents).catch(() => undefined);
             }}
           />
         ) : view === "billing" ? (
@@ -648,7 +683,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
                   })}
                 </p>
               </div>
-              <AuditExportButton />
+              <AuditExportButton onCheck={reloadAudit} />
             </div>
             {pendingAudit ? (
               <TableSkeleton rows={5} />
@@ -738,26 +773,68 @@ function InviteLinkControls({ domain }: { domain: string }) {
   );
 }
 
-function AuditExportButton() {
+function AuditExportButton({ onCheck }: { onCheck: () => void }) {
   const { lang, t } = useLang();
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState<AuditChainCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const count = (value: number) => value.toLocaleString(lang === "no" ? "nb-NO" : "en-GB");
   return (
     <div className="card-head-actions">
-      <button
-        type="button"
-        className="btn btn-ghost"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          setError(null);
-          void downloadAuditCsv()
-            .catch((err) => setError(err instanceof Error ? err.message : "error"))
-            .finally(() => setBusy(false));
-        }}
-      >
-        {busy ? t("audit.exporting") : t("audit.export")}
-      </button>
+      <div className="audit-actions">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={checking}
+          onClick={() => {
+            setChecking(true);
+            setError(null);
+            onCheck();
+            void verifyAuditChain()
+              .then(setCheck)
+              .catch((err) => setError(err instanceof Error ? err.message : "error"))
+              .finally(() => setChecking(false));
+          }}
+        >
+          {checking ? t("audit.checking") : t("audit.check")}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setError(null);
+            void downloadAuditCsv()
+              .catch((err) => setError(err instanceof Error ? err.message : "error"))
+              .finally(() => setBusy(false));
+          }}
+        >
+          {busy ? t("audit.exporting") : t("audit.export")}
+        </button>
+      </div>
+      {check ? (
+        <p className={check.ok ? "hint audit-check" : "hint audit-check error-text"} role="status">
+          {check.demo
+            ? t("audit.checkDemo")
+            : check.ok
+              ? t("audit.checkOk", { count: count(check.checked) })
+              : t(check.problem === "missing" ? "audit.checkMissing" : "audit.checkChanged", {
+                  seq: String(check.broken_at ?? "-"),
+                })}
+          {check.ok && check.head_hash ? (
+            <>
+              {" "}
+              {t("audit.checkHead", { seq: String(check.head_seq) })}{" "}
+              <code className="mono" title={check.head_hash}>
+                {check.head_hash.slice(0, 16)}
+              </code>
+            </>
+          ) : null}
+          {check.unsealed ? <> {t("audit.checkUnsealed", { count: count(check.unsealed) })}</> : null}
+        </p>
+      ) : null}
       {error ? (
         <p className="hint error-text" role="alert">
           {messageForApiError(error, lang)}

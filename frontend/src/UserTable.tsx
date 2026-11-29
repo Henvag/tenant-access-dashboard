@@ -36,7 +36,7 @@ function RoleBadge({ user }: { user: TenantUser }) {
       <Tip label={t("role.ownerHint")}>
         <span className="pill pill-solid" tabIndex={0}>
           <IconShield width={12} height={12} />
-          {t("role.admin")}
+          {t("role.ownerLabel")}
         </span>
       </Tip>
     );
@@ -216,7 +216,14 @@ export default function UserTable({
                           <span className="pill pill-xs pill-accent">{t("table.you")}</span>
                         ) : null}
                         {user.disabled ? (
-                          <span className="pill pill-xs pill-danger">{t("status.disabled")}</span>
+                          // Shown only when the Activity column (which already says it) is not.
+                          <span
+                            className={
+                              compact ? "pill pill-xs pill-danger" : "pill pill-xs pill-danger narrow-only"
+                            }
+                          >
+                            {t("status.disabled")}
+                          </span>
                         ) : null}
                         {user.external ? (
                           <Tip label={t("people.externalHint")}>
@@ -252,9 +259,7 @@ export default function UserTable({
                 </td>
                 {showActions ? (
                   <td className="col-actions">
-                    {items.length === 0 ? (
-                      <span className="muted">{"-"}</span>
-                    ) : (
+                    {items.length === 0 ? null : (
                       <RowMenu items={items} busy={busy} label={t("people.moreActions")} />
                     )}
                   </td>

@@ -1,4 +1,4 @@
-from app.models.agent import TeamAgent
+from app.models.ai_tool import AiToolRequest, AiToolToken, McpAuthCode, McpClient
 from app.models.audit import AuditEvent, AuditEventType
 from app.models.domain import TenantDomain
 from app.models.oauth import (
@@ -20,6 +20,8 @@ from app.models.webhook import WebhookDelivery, WebhookEndpoint, WebhookOutbox
 
 __all__ = [
     "AccessPolicy",
+    "AiToolRequest",
+    "AiToolToken",
     "AppAccount",
     "AppGrant",
     "AuditEvent",
@@ -27,6 +29,8 @@ __all__ = [
     "CompanyInviteToken",
     "IdentityMembership",
     "IdentityProvider",
+    "McpAuthCode",
+    "McpClient",
     "OAuthClient",
     "OAuthClientLookup",
     "OAuthCode",
@@ -35,7 +39,6 @@ __all__ = [
     "ProvisionOutbox",
     "SamlCertificate",
     "SigningKey",
-    "TeamAgent",
     "Tenant",
     "TenantDomain",
     "TenantPlan",

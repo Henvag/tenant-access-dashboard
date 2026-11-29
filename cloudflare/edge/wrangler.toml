@@ -15,6 +15,8 @@ routes = [
   { pattern = "tenantaccess.me/personvern", zone_name = "tenantaccess.me" },
   { pattern = "tenantaccess.me/dpa", zone_name = "tenantaccess.me" },
   { pattern = "tenantaccess.me/databehandleravtale", zone_name = "tenantaccess.me" },
+  { pattern = "tenantaccess.me/terms", zone_name = "tenantaccess.me" },
+  { pattern = "tenantaccess.me/vilkar", zone_name = "tenantaccess.me" },
   { pattern = "tenantaccess.me/no/guider", zone_name = "tenantaccess.me" },
   { pattern = "tenantaccess.me/no/guider/stenge-tilgang-ansatt-slutter", zone_name = "tenantaccess.me" },
   { pattern = "tenantaccess.me/no/guider/grafana-innlogging-microsoft-365", zone_name = "tenantaccess.me" },

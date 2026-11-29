@@ -37,6 +37,18 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://tenantaccess.me/dpa" />
   </url>
   <url>
+    <loc>https://tenantaccess.me/terms</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://tenantaccess.me/terms" />
+    <xhtml:link rel="alternate" hreflang="nb" href="https://tenantaccess.me/vilkar" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://tenantaccess.me/terms" />
+  </url>
+  <url>
+    <loc>https://tenantaccess.me/vilkar</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://tenantaccess.me/terms" />
+    <xhtml:link rel="alternate" hreflang="nb" href="https://tenantaccess.me/vilkar" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://tenantaccess.me/terms" />
+  </url>
+  <url>
     <loc>https://tenantaccess.me/no/guider</loc>
   </url>
   <url>

@@ -97,8 +97,9 @@ const API_ERROR_KEYS: Record<string, TKey> = {
   app_limit_reached: "error.app_limit_reached",
   logo_type: "error.logo_type",
   logo_too_large: "error.logo_too_large",
-  agent_limit_reached: "error.agent_limit_reached",
-  agent_not_found: "error.agent_not_found",
+  ai_tool_limit_reached: "error.ai_tool_limit_reached",
+  ai_tool_not_found: "error.ai_tool_not_found",
+  expiry_not_allowed: "error.expiry_not_allowed",
   https_url_required: "error.https_url_required",
   unknown_provider: "error.unknown_provider",
   model_not_allowed: "error.model_not_allowed",
@@ -106,6 +107,8 @@ const API_ERROR_KEYS: Record<string, TKey> = {
   agent_chat_failed: "error.agent_chat_failed",
   ask_not_configured: "error.ask_not_configured",
   ask_rate_limited: "error.ask_rate_limited",
+  ask_daily_limit: "error.ask_daily_limit",
+  ask_turned_off: "error.ask_turned_off",
   policy_not_supported: "error.policy_not_supported",
   seat_limit_reached: "error.seat_limit_reached",
   stripe_unconfigured: "error.stripe_unconfigured",
@@ -144,7 +147,7 @@ export function messageForApiError(codeOrMessage: string, lang: Lang): string {
   }
   // Pydantic may return "Value error, domain_invalid"
   const match = codeOrMessage.match(
-    /\b(tenant_exists|name_required|domain_url|domain_invalid|https_url_required|logo_type|logo_too_large|agent_limit_reached|unknown_provider|model_not_allowed|agent_key_required|policy_not_supported|demo_read_only)\b/,
+    /\b(tenant_exists|name_required|domain_url|domain_invalid|https_url_required|logo_type|logo_too_large|expiry_not_allowed|unknown_provider|model_not_allowed|agent_key_required|policy_not_supported|demo_read_only)\b/,
   );
   if (match) {
     const mapped = API_ERROR_KEYS[match[1]];

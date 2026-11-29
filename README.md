@@ -2,11 +2,13 @@
 
 I wanted a small, finished project that shows how I think about multi-tenant SaaS: identity, isolation, and shipping it as one portable image.
 
-**Idea:** a company registers. People sign in with Google or Microsoft. An admin can see who has access, and cannot see another company's people, even if the app code forgets a filter. The dashboard is also an **OpenID Connect provider**: register Grafana (or any OIDC app) under **Apps**, decide who may use it, and your team signs in to it with the same account. Every sign-in and denial lands in the audit log.
+**Idea:** a company registers. People sign in with Google or Microsoft. An admin can see who has access, and cannot see another company's people, even if the app code forgets a filter. The dashboard is also an **OpenID Connect provider** and a **SAML identity provider**: register Grafana (or any OIDC app) or a cloud app like Slack (SAML) under **Apps**, decide who may use it, and your team signs in to it with the same account. For Slack it can also create and deactivate people's accounts (SCIM). Every sign-in and denial lands in the audit log, which is sealed as a hash chain so later edits show up ([docs/audit-chain.md](docs/audit-chain.md)).
 
 **Who it is for:** small Norwegian companies (5 to 50 people) that run their own tools, such as Grafana, Outline and Gitea, and the IT consultancies that look after them. Prices are per company in NOK, and the UI is in English and Norwegian. What is stored and where it is hosted is on the [privacy page](https://tenantaccess.me/privacy).
 
 [![CI](https://github.com/Henvag/tenant-access-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/Henvag/tenant-access-dashboard/actions/workflows/ci.yml)
+
+**Use it from Claude:** Tenant Access is in [Claude's connector directory](https://claude.ai/directory/connectors/tenant-access). It is a remote MCP server at `https://tenantaccess.me/mcp`: an admin adds it in Claude (or ChatGPT, Codex or another MCP client), signs in with OAuth, and asks about people, apps and the audit log, or asks to deactivate someone who left (an admin approves it in the dashboard). See [Connect an AI assistant (MCP)](#connect-an-ai-assistant-mcp).
 
 **Try it in a minute:** open https://tenantaccess.me and watch the 25-second product film, or press **Explore the live demo** to land in a sample company (Nordlys Analytics) as its owner. No account needed, and the demo is read-only.
 
@@ -51,12 +53,12 @@ Screenshots are from the read-only demo company.
 1. Open the dashboard, choose **Register company**, name it, and sign in with **Google** or **Microsoft**. The company is created for your verified email domain and you become its owner. A Gmail or Outlook address gets a private workspace instead, since nobody owns those domains.
 2. Colleagues on the same domain just sign in and join as members.
 3. **Overview** is stats and recent activity. **People** is the directory: the company **owner** (first signer) can promote, demote, and disable access; promoted admins can disable members. **Audit** lists sign-ins, failures, and access changes.
-4. **Apps** (admin): register an OIDC app, pick who can use it (everyone / admins / assigned), copy the client id and secret. Everyone gets a **Your apps** launcher on Overview.
+4. **Apps** (admin): register an OIDC or SAML app, pick who can use it (everyone / admins / assigned), and copy the client id and secret (OIDC) or the sign-in URL and certificate (SAML). For Slack, paste a SCIM token too, so accounts are created when you grant access and deactivated when you switch someone off. Everyone gets a **Your apps** launcher on Overview.
 5. Open Grafana or Outline and choose **Sign in with Tenant Access**. Grafana maps roles (Admin / Editor / Viewer). Outline is the wiki. Try a user who is not assigned; the denial shows up in **Audit**.
 6. Register a second company with an account on another domain and sign in there. You should only see that tenant, including its apps.
 7. **Billing** (owner): Free, Team, and Business, with seat and app limits. Card checkout goes through Stripe.
 
-8. **Ask** (everyone): questions about your own workspace ("who hasn't signed in this week?"), answered by Gemini with a free API key the admin adds. **Agents** (admin): company ChatGPT or Claude assistants that people use while signed in here, billed to the company's own key.
+8. **Ask** (everyone): questions about your own workspace ("who hasn't signed in this week?"), answered by a built-in model (Gemma 4 on Cloudflare Workers AI) with no setup and a daily question limit per plan. A company can add its own paid Gemini key instead. **AI tools** (admin): connect Claude Code, Codex or another MCP client to the workspace with a scoped token. See [docs/mcp.md](docs/mcp.md).
 
 There is an **EN / NO** language toggle if you want to check the UI.
 
@@ -154,6 +156,24 @@ Slack ──AuthnRequest (POST or redirect)──▶ /saml/{client_id}/sso   (sa
 
 Together with SCIM-style account provisioning for Slack, that covers both halves for cloud apps: who can sign in, and whose account exists.
 
+## Connect an AI assistant (MCP)
+
+The dashboard serves a remote [Model Context Protocol](https://modelcontextprotocol.io) server at `POST /mcp` (Streamable HTTP, stateless JSON-RPC, written by hand without an SDK).
+
+| Tool | Access | What it does |
+| --- | --- | --- |
+| `list_people` | read | People in the company, their role, status and last sign-in |
+| `list_apps` | read | Connected apps and who may open each one |
+| `read_audit_log` | read | Recent audit events, filtered by time or type |
+| `deactivate_user` | write | Asks to deactivate a person everywhere; runs when an admin approves it under AI tools |
+
+- **Sign-in:** OAuth (authorization code with PKCE) and dynamic client registration (RFC 7591), discovered via RFC 9728 and RFC 8414 metadata. Only admins can approve the consent page, and they pick read-only or read and write. Access tokens last an hour, refresh tokens rotate.
+- **Tokens instead:** admins can also make a scoped token under **AI tools** for clients without OAuth, such as Claude Code or Codex in a terminal.
+- **Isolation:** every token carries its company, so the same row-level security applies as in the dashboard. A tool call can never reach another company.
+- **Audit:** connecting, revoking and every tool call land in the audit log.
+
+Setup for Claude, Claude Code and Codex: [docs/mcp.md](docs/mcp.md).
+
 ## Domains, webhooks and export
 
 Three things an IT team expects once more than one person relies on the dashboard:
@@ -188,7 +208,7 @@ Only the owner deletes, and it can't be undone:
 | OIDC provider | joserfc (RS256 JWT/JWKS), PKCE | Issue tokens to apps like Grafana; keys live in Postgres |
 | DB | PostgreSQL 16 + RLS on Neon (free tier) | Isolation where I can't forget it; Neon because Render's free Postgres expires after 30 days |
 | UI | React + TypeScript + Vite | Built into the API image. One origin, one cookie |
-| AI | Gemini (Ask), OpenAI and Anthropic (Agents) | Keys belong to the company, stored encrypted, only a 4-character hint is shown |
+| AI | Cloudflare Workers AI or the company's own Gemini key (Ask); an MCP server at `/mcp` for AI tools | The built-in Ask key is a server setting; company keys are stored encrypted, AI tool tokens only as a SHA-256 hash |
 | Ship | Docker, GitHub Actions, Render, Cloudflare | One portable image; Cloudflare in front for the custom domain |
 | Ops | JSON logs, request IDs, `/health`, basic security headers | Something useful when the free tier misbehaves |
 

@@ -8,6 +8,7 @@ import Landing from "./Landing";
 import NotFoundPage from "./NotFoundPage";
 import PrivacyPage, { PRIVACY_COPY } from "./PrivacyPage";
 import { PageId } from "./routes";
+import TermsPage, { TERMS_COPY } from "./TermsPage";
 
 export { PAGE_PATHS } from "./routes";
 export { GUIDES, GUIDES_INDEX, GUIDES_PATH, guidePath, guideTitle } from "./guides";
@@ -25,6 +26,8 @@ export function renderPage(page: PageId | "notFound", lang: Lang): string {
       <PrivacyPage />
     ) : page === "dpa" ? (
       <DpaPage />
+    ) : page === "terms" ? (
+      <TermsPage />
     ) : (
       <NotFoundPage />
     );
@@ -41,6 +44,7 @@ export { pageTitle };
 export function pageDescription(page: PageId | "notFound", lang: Lang): string {
   if (page === "privacy") return PRIVACY_COPY[lang].lead;
   if (page === "dpa") return DPA_COPY[lang].lead;
+  if (page === "terms") return TERMS_COPY[lang].lead;
   if (page === "notFound") return translate(lang, "notFound.body");
   return lang === "no"
     ? "Teamet logger inn med Google eller Microsoft. Du bestemmer hvem som kan åpne Grafana, Outline, Gitea og de andre verktøyene selskapet drifter. Laget for små selskaper, på norsk og engelsk."

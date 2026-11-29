@@ -215,3 +215,28 @@ def tenant_id_from_metadata(meta: dict | Any | None) -> UUID | None:
         return UUID(str(raw))
     except ValueError:
         return None
+
+
+def plan_from_subscription_items(sub: dict) -> str | None:
+    """The plan whose Stripe price this subscription bills, if it is one of ours."""
+    by_price = {
+        price: plan.value
+        for price, plan in (
+            (settings.stripe_price_team_monthly, PlanId.team),
+            (settings.stripe_price_team_annual, PlanId.team),
+            (settings.stripe_price_business_monthly, PlanId.business),
+            (settings.stripe_price_business_annual, PlanId.business),
+        )
+        if price
+    }
+    items = ((sub.get("items") or {}).get("data") or []) if isinstance(sub, dict) else []
+    found = {
+        by_price[price_id]
+        for item in items
+        if isinstance(item, dict)
+        and (price_id := ((item.get("price") or {}).get("id") if isinstance(item.get("price"), dict) else None))
+        in by_price
+    }
+    if found == {PlanId.team.value, PlanId.business.value}:
+        return PlanId.business.value
+    return found.pop() if found else None

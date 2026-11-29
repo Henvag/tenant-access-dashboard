@@ -10,6 +10,7 @@ import {
 } from "./api";
 import AppMark from "./AppMark";
 import BrandMark from "./BrandMark";
+import CopyButton from "./CopyButton";
 import { AppDenial, messageForAppDenial, messageForAuthError, workspaceLabel } from "./format";
 import { TKey, useLang } from "./i18n";
 import { GUIDES_PATH } from "./guides";
@@ -29,6 +30,7 @@ import LanguageToggle from "./LanguageToggle";
 import ProductFilm from "./ProductFilm";
 import SeparationFigure from "./SeparationFigure";
 import SignupForm from "./SignupForm";
+import claudeMark from "./assets/claude.svg";
 
 type Tab = "signin" | "register";
 
@@ -44,6 +46,7 @@ type Props = {
 const SECTIONS = [
   { id: "how", label: "landing.nav.how" },
   { id: "apps", label: "landing.nav.apps" },
+  { id: "ai", label: "landing.nav.ai" },
   { id: "security", label: "landing.nav.security" },
   { id: "pricing", label: "landing.nav.pricing" },
   { id: "faq", label: "landing.nav.faq" },
@@ -51,9 +54,16 @@ const SECTIONS = [
 
 type SectionId = (typeof SECTIONS)[number]["id"];
 
-const APPS = ["Grafana", "Gitea", "Outline", "BookStack", "Portainer"];
+const APPS = ["Grafana", "Gitea", "Outline", "BookStack", "Portainer", "Slack"];
 
-const FAQ = [1, 2, 3, 4, 5, 6, 7] as const;
+/** The short list beside the sign-in card: the best-known self-hosted apps and one cloud app. */
+const WORKS_WITH = ["Grafana", "Gitea", "Outline", "Slack"];
+
+const FAQ = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+
+const MCP_URL = "https://tenantaccess.me/mcp";
+const CLAUDE_LISTING = "https://claude.ai/directory/connectors/tenant-access";
+const MCP_DOCS = "https://github.com/Henvag/tenant-access-dashboard/blob/main/docs/mcp.md";
 
 export default function Landing({
   initialErrorCode,
@@ -267,6 +277,55 @@ export default function Landing({
         </p>
       </section>
 
+      <section className="landing-section" id="ai" aria-labelledby="ai-title">
+        <SectionHead id="ai-title" title={t("landing.ai.title")} lede={t("landing.ai.lede")} />
+        <div className="landing-film">
+          <div className="landing-film-head">
+            <h3>{t("askFilm.title")}</h3>
+            <p className="hint">{t("askFilm.lede")}</p>
+          </div>
+          <ProductFilm name="ask" />
+        </div>
+        <div className="landing-film-head ai-own-head">
+          <h3>{t("landing.ai.ownTitle")}</h3>
+          <p className="hint">{t("landing.ai.ownLede")}</p>
+        </div>
+        <div className="ai-layout">
+          <ul className="ai-points">
+            {(["signin", "scope", "offboard", "logged"] as const).map((key) => (
+              <li key={key}>
+                <strong>{t(`landing.ai.${key}.title`)}</strong>
+                <p>{t(`landing.ai.${key}.body`)}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="ai-example">
+            <p className="ai-example-head">{t("landing.ai.examples")}</p>
+            <ul className="ai-prompts">
+              {([1, 2, 3] as const).map((n) => (
+                <li key={n}>{t(`landing.ai.prompt${n}`)}</li>
+              ))}
+            </ul>
+            <p className="ai-example-head">{t("landing.ai.inClaude")}</p>
+            <a className="btn btn-secondary ai-directory" href={CLAUDE_LISTING}>
+              <img src={claudeMark} alt="" width={16} height={16} />
+              {t("landing.ai.directory")}
+            </a>
+            <p className="ai-example-head ai-head-icon">
+              <McpMark />
+              {t("landing.ai.connect")}
+            </p>
+            <div className="ai-url">
+              <code className="mono">{MCP_URL}</code>
+              <CopyButton value={MCP_URL} />
+            </div>
+            <a className="ai-docs" href={MCP_DOCS}>
+              {t("landing.ai.docs")}
+            </a>
+          </div>
+        </div>
+      </section>
+
       <section className="landing-night" id="security" aria-labelledby="security-title">
         <div className="landing-night-inner">
           <SectionHead id="security-title" title={t("security.title")} lede={t("security.lede")} />
@@ -324,6 +383,7 @@ export default function Landing({
         <span className="landing-footer-links">
           <a href={pagePath("privacy", lang)}>{t("landing.privacy")}</a>
           <a href={pagePath("dpa", lang)}>{t("landing.dpa")}</a>
+          <a href={pagePath("terms", lang)}>{t("landing.terms")}</a>
           {lang === "no" ? <a href={GUIDES_PATH}>Guider</a> : null}
         </span>
       </footer>
@@ -499,7 +559,7 @@ function WorksWith() {
           <IconMicrosoft width={16} height={16} />
           Microsoft
         </li>
-        {APPS.slice(0, 3).map((name) => (
+        {WORKS_WITH.map((name) => (
           <li key={name}>
             <AppMark name={name} size="sm" />
             {name}
@@ -662,5 +722,15 @@ export function DemoButton({ compact = false }: { compact?: boolean }) {
         {t("demo.cta")}
       </button>
     </form>
+  );
+}
+
+// Model Context Protocol mark, from @lobehub/icons (MIT).
+function McpMark() {
+  return (
+    <svg className="ai-mcp-mark" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" fillRule="evenodd" aria-hidden="true">
+      <path d="M15.688 2.343a2.588 2.588 0 00-3.61 0l-9.626 9.44a.863.863 0 01-1.203 0 .823.823 0 010-1.18l9.626-9.44a4.313 4.313 0 016.016 0 4.116 4.116 0 011.204 3.54 4.3 4.3 0 013.609 1.18l.05.05a4.115 4.115 0 010 5.9l-8.706 8.537a.274.274 0 000 .393l1.788 1.754a.823.823 0 010 1.18.863.863 0 01-1.203 0l-1.788-1.753a1.92 1.92 0 010-2.754l8.706-8.538a2.47 2.47 0 000-3.54l-.05-.049a2.588 2.588 0 00-3.607-.003l-7.172 7.034-.002.002-.098.097a.863.863 0 01-1.204 0 .823.823 0 010-1.18l7.273-7.133a2.47 2.47 0 00-.003-3.537z" />
+      <path d="M14.485 4.703a.823.823 0 000-1.18.863.863 0 00-1.204 0l-7.119 6.982a4.115 4.115 0 000 5.9 4.314 4.314 0 006.016 0l7.12-6.982a.823.823 0 000-1.18.863.863 0 00-1.204 0l-7.119 6.982a2.588 2.588 0 01-3.61 0 2.47 2.47 0 010-3.54l7.12-6.982z" />
+    </svg>
   );
 }
