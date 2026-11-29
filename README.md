@@ -231,6 +231,7 @@ frontend/        EN/NO i18n, dashboard, landing + product film
 film/            HyperFrames source of the landing-page film
 Dockerfile · docker-compose.yml · render.yaml · fly.toml
 infra/render/  Terraform twin of the Render Blueprint (optional)
+docs/handbook/ Handbook: architecture, runbooks, decisions, services
 docs/ops.md    How I'd run this + threat notes
 docs/cloudflare.md  Optional Cloudflare DNS/proxy + auth rate limits
 docs/billing.md     Stripe + Vipps plans (Free / Team / Business)
@@ -352,7 +353,7 @@ The same image also ran on Fly.io to show it isn't tied to one host. That deploy
 
 ### Ops & threat model
 
-How I think about sessions, RLS, secrets, cold starts, and what's still missing: [`docs/ops.md`](docs/ops.md). Optional Cloudflare edge (custom domain, SSL, rate limits without a global bot wall): [`docs/cloudflare.md`](docs/cloudflare.md). Monetization (Stripe card subscriptions + Vipps annual): [`docs/billing.md`](docs/billing.md).
+Start with the [handbook](docs/handbook/README.md): architecture, deploy and rollback, runbooks for common failures, the security model, a dated decision log and the list of outside services. How I think about sessions, RLS, secrets, cold starts, and what's still missing: [`docs/ops.md`](docs/ops.md). Optional Cloudflare edge (custom domain, SSL, rate limits without a global bot wall): [`docs/cloudflare.md`](docs/cloudflare.md). Monetization (Stripe card subscriptions + Vipps annual): [`docs/billing.md`](docs/billing.md).
 
 ---
 

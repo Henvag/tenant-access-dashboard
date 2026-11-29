@@ -1,0 +1,93 @@
+# 7. Decision log
+
+Why things are the way they are. Newest at the bottom of each section is fine; keep the
+date on every line. Add a line when a decision is made, and when one is reversed, say so
+here instead of deleting the old line.
+
+Format: **date, decision.** Why. (Link if there is one.)
+
+## Hosting and infrastructure
+
+- **2026-10-31, database moved from Render Postgres to Neon (free).** Render's free
+  Postgres expired after 30 days and took the site down. Hosting should stay free while
+  there are no paying customers. Neon region aws-us-west-2 to sit next to Render Oregon.
+  Old data was not migrated.
+- **2026-10-31, app runs as a restricted `tenant_app` database role.** Neon's owner role
+  bypasses RLS, so isolation was not enforced until this. Owner only for migrations.
+- **2026-10-31, Fly.io paused.** One host is enough for now. `fly.toml` kept.
+- **2026-11-01, stay hosted in Oregon, USA.** Moving to the EU was considered and rejected.
+  Do not pitch EU hosting. The privacy page and DPA state the US hosting and the transfer
+  basis (standard contractual clauses).
+- **2026-11-03, start-up preflight before migrations (PR #21).** After the
+  `022_deletion` outage. A version only migrates after it has shown it can start.
+- **2026-11-26, no 24/7 pinger to keep Render awake.** The free hours are shared with
+  four other free services in the same Render workspace.
+- **2026-11-27, Cloudflare Worker serves the public pages (PR #29).** So visitors and
+  search engines do not hit a sleeping Render. Remove its routes once Render is paid.
+- **2026-11-28, Render stays the platform to grow on.** Paid Starter first, then bigger.
+  Moving the app to Cloudflare Workers was rejected (would be a full rewrite).
+- **Pending: pay for Render (about 7 USD/month)** once employers or IT firms start using
+  it. Then remove the edge Worker routes and do the load test on a separate copy.
+
+## Product
+
+- **2026-10-31, read-only public demo company** instead of making visitors register.
+  Locked down on the server, not just in the UI.
+- **2026-11-01, focus: Norwegian 5 to 50 person companies with self-hosted tools, and
+  their IT firms.** Not general SSO. Pitch self-hosted apps and offboarding.
+- **2026-11-01, partner mode is free.** Outside admins: max 3 per company, always admin,
+  never owner, invited by exact email.
+- **2026-11-01, prices per company in NOK**, not per user.
+- **2026-11-01, SAML dropped. 2026-11-28, reversed:** SAML built for cloud apps (PR #39)
+  because Slack and Zoom only take SAML.
+- **2026-11-27, offboarding first, HR integration later.** "Deactivate everywhere" plus
+  audit is step one. HR-system (joiner/mover/leaver) integration later.
+- **2026-11-28, Slack provisioning before Zoom.** Built against a simulated API; no paid
+  Slack or Zoom while building.
+- **2026-11-28, Ask on by default with a built-in model on Cloudflare Workers AI.** Free
+  Google AI Studio keys may not be used for users in the EEA, so asking Norwegian firms to
+  paste one would break Google's terms.
+- **2026-11-28, Agents tab removed, MCP server built instead (PR #51).** Let people use
+  the AI assistant they already have.
+- **2026-11-29, AI deactivation needs admin approval** (PR #62), and approval is a company
+  setting, on by default, owner-only to turn off (PRs #65, #66).
+- **2026-11-29, company domain claiming stays as is.** First verified person on a domain
+  owns it, even with a personal account on a work address. Requiring managed accounts
+  would block small firms. "Company accounts only" stays optional.
+- **2026-11-29, load test later, on a separate Render copy,** never on production, after
+  Render is paid.
+
+## Marketing and analytics
+
+- **2026-11-03, Cloudflare Web Analytics only.** Cookieless, no consent banner needed. No
+  Google Analytics or ad pixels without a consent banner (ekomloven § 3-15).
+- **2026-11-26, paid ads are premature** until there are paying customers. SEO first.
+- **2026-11-27, Norwegian pages get their own addresses** (`/no`, `/personvern`...) so
+  Google indexes them, and the landing is prerendered.
+
+## Design and writing
+
+- **2026-10-31, the UI should not look AI-generated.** Design rules in
+  [DESIGN.md](../../DESIGN.md). Read it before UI changes.
+- **2026-11-01, no em dashes in any copy.** In Norwegian, write "En", not "Én".
+- **2026-11-26, new logo:** a T-shaped key with a centre ring and one tooth, flat fjord
+  green. In animation the key may swing once on a string and settle, never loop.
+- **2026-11-26, plain text, no slogans.**
+
+## Working habits
+
+- **2026-11-07, standing OK to merge ready pull requests.**
+- **2026-11-26, no AI attribution in commits** (no `Co-Authored-By` lines for Claude or
+  Cursor). Existing ones in history stay; history is not rewritten.
+- **2026-11-29, this handbook is the source of truth.** It should work without any AI
+  tool. Update it in the same pull request as the change.
+
+## Incidents
+
+| Date | What happened | Fix |
+| --- | --- | --- |
+| 2026-10-31 | Render free Postgres expired, site down | Moved to Neon |
+| 2026-10-31 | Found RLS not enforced in production (owner role) | `tenant_app` role, start-up guard |
+| 2026-11-02 to 03 | Three deploys of `022_deletion` migrated and never opened their port; fallback version could not run on the newer database | Set `alembic_version` back, rolled back, then preflight (PR #21). Cause unknown. |
+| 2026-11-27 to 28 | Google could not fetch the sitemap (Render asleep, 503) | robots.txt and sitemap.xml added to the edge Worker (PR #34) |
+| 2026-11-28 | Ask answers cut off / 502 | Model "thinking" ate the token limit; thinking turned off |

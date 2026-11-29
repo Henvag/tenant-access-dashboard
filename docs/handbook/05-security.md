@@ -1,0 +1,80 @@
+# 5. Security
+
+The goal, in Henrik's words from 2026-11-29: the app should be bullet proof. This page
+is the short version of how it is protected and what is still open. Detail lives in
+[ops.md](../ops.md) (threat list) and the reports linked below.
+
+## The main promises
+
+1. **One company can never see another company's data.** Row-level security in Postgres,
+   explicit `tenant_id` filters in code, a database role that cannot skip RLS, and a
+   start-up check that refuses to run otherwise. Tested by `test_rls.py` and
+   `test_pentest_isolation.py`.
+2. **Only the real owner of an email gets in.** Only verified emails from Google and
+   Microsoft. Microsoft work accounts need the `xms_edov` claim. Accounts are never linked
+   across providers by email (blocks "nOAuth" takeover).
+3. **Nobody can claim a domain they cannot sign in with.** A company is created by
+   signing in with an address on that domain. Shared mail domains (gmail.com,
+   hotmail.no and many more) give private workspaces instead.
+4. **Switched-off people are out everywhere,** checked on every request and every app
+   sign-in.
+5. **The audit log cannot be quietly edited.** Each company's events form a hash chain;
+   "Check for changes" on the Audit page finds edits. See [audit-chain.md](../audit-chain.md).
+6. **Secrets are never stored in plain text.** App client secrets, AI tool tokens and
+   codes are hashed. Keys we must use again (AI keys, connector logins, Slack token,
+   webhook secrets) are encrypted with `DATA_ENCRYPTION_KEY`.
+7. **The public demo cannot leak or be changed.** Every write from a demo session gets
+   `403 demo_read_only`.
+
+## AI and MCP rules
+
+- An MCP token or OAuth grant belongs to one company and acts as the admin who made it.
+- Read-only or read and write, and each token can be limited to certain tools.
+- `deactivate_user` over MCP only creates a request. An admin approves it under AI tools
+  (expires after 24 hours). Only the owner can turn approval off; it is on by default.
+- Everything a tool returns is cleaned (`app/mcp/safe.py`) because names, emails and audit
+  details are written by people and could carry instructions to the model.
+- Ask answers never load images, for the same reason.
+
+## Outbound requests
+
+Webhooks, sign-out connectors, back-channel logout and SCIM call addresses that admins
+type in. `app/safe_http.py` looks the name up once, refuses private and internal
+addresses, and connects to exactly that address (blocks SSRF and DNS rebinding).
+
+## Reviews so far
+
+| Date | What | Result |
+| --- | --- | --- |
+| 2026-10-31 | Security review (code and production setup) | RLS was off in production because the app used `neondb_owner` (has BYPASSRLS). Fixed same day with the `tenant_app` role and a start-up guard (PR #4). nOAuth and open company creation fixed (PR #6). Encryption key split, real client IP, 12 hour sessions (PR #8). |
+| 2026-11-29 | MCP hardening | Approval for AI deactivation (PR #62), per-token tool limits (PR #63), audit hash chain (PR #64), approval as a company setting (PR #65). |
+| 2026-11-29 | End-to-end security test on a staging copy | No cross-company leak. Ten fixes (SSRF, per-company SAML certificate, more personal mail domains, Ask images, body size cap and more), PR #66. Report: [security-test-2026-11.md](../security-test-2026-11.md). |
+
+## Known open items
+
+- First verified person on a domain becomes its owner, even with a personal Google
+  account on a work address. Kept on purpose (2026-11-29) so small firms are not blocked.
+  "Company accounts only" is there for those who want it.
+- With AI approval off, a prompt injected into the model could deactivate someone. That is
+  why it is on by default and owner-only to turn off.
+- No full Content-Security-Policy for scripts yet (needs testing with Cloudflare analytics).
+- MCP dynamic client registration: no phishing warning on the consent page yet.
+- No load test yet. Plan: on a separate Render copy, never on production.
+- Migration `011` contains old OIDC client secrets from early on. Those clients no longer exist. Never commit
+  new ones.
+
+## Personal data
+
+Teknologihjelpen is the processor for customer data and the controller for website visits
+and billing. Retention, people's requests and the breach routine: [gdpr.md](../gdpr.md).
+The public pages are `/privacy`, `/personvern`, `/dpa` and `/databehandleravtale`; keep
+them in step with what the code does.
+
+## Before you merge something security-related
+
+- Does it add a table? It needs RLS and a `tenant_id` filter.
+- Does it call an address an admin typed? Use `safe_http`.
+- Does it show text people wrote to a model? Clean it.
+- Does it store a secret? Hash it if you only compare it, encrypt it if you must use it.
+- Does it add an outside service? Update the privacy page and DPA in the same pull
+  request, and [8. Accounts and services](08-accounts-and-services.md).
