@@ -25,7 +25,7 @@ from app.api.deps import require_admin
 from app.auth.audit import record_admin_event
 from app.config import settings
 from app.db import get_db
-from app.models import AiToolRequest, AiToolToken, AuditEventType, User
+from app.models import AiToolRequest, AiToolToken, AuditEventType, Tenant, User
 
 router = APIRouter(prefix="/ai-tools", tags=["ai-tools"])
 
@@ -115,6 +115,7 @@ class McpToolInfo(BaseModel):
 class AiToolsOut(BaseModel):
     mcp_url: str
     max_tokens: int
+    approval_required: bool = True
     tools: list[AiToolOut]
     mcp_tools: list[McpToolInfo] = []
 
@@ -157,7 +158,37 @@ async def list_ai_tools(
         max_tokens=MAX_TOKENS,
         tools=[_out(row, admin) for row in rows],
         mcp_tools=[McpToolInfo(name=t["name"], write=bool(t.get("write"))) for t in TOOLS],
+        approval_required=admin.tenant.ai_approval_required if admin.tenant else True,
     )
+
+
+class ApprovalIn(BaseModel):
+    approval_required: bool
+
+
+@router.put("/approval", response_model=ApprovalIn)
+async def set_approval(
+    body: ApprovalIn,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> ApprovalIn:
+    """Whether deactivate_user from an AI tool waits for approval. Dashboard sessions only:
+    /mcp never reads session cookies, and no MCP tool changes settings."""
+    tenant = await db.get(Tenant, admin.tenant_id)
+    if tenant is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="company_not_found")
+    if tenant.ai_approval_required != body.approval_required:
+        tenant.ai_approval_required = body.approval_required
+        await record_admin_event(
+            db,
+            actor=admin,
+            event_type=AuditEventType.ai_approval_changed,
+            request=request,
+            details={"approval_required": body.approval_required},
+        )
+    await db.commit()
+    return ApprovalIn(approval_required=tenant.ai_approval_required)
 
 
 @router.post("", response_model=AiToolCreated, status_code=status.HTTP_201_CREATED)
@@ -271,6 +302,9 @@ async def revoke_ai_tool(
 # ---------- requests an AI tool made that wait for an admin ----------
 
 
+MAX_LISTED = 200
+
+
 class AiToolRequestOut(BaseModel):
     id: UUID
     action: str
@@ -322,24 +356,90 @@ async def list_requests(
     admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> list[AiToolRequestOut]:
-    """Pending requests first, then the last few decided or expired ones."""
+    """Only requests still waiting, oldest first. Decided ones live in the audit log."""
     rows = (
         await db.scalars(
             select(AiToolRequest)
-            .where(AiToolRequest.tenant_id == admin.tenant_id)
+            .where(
+                AiToolRequest.tenant_id == admin.tenant_id,
+                AiToolRequest.status == "pending",
+                AiToolRequest.expires_at > datetime.now(UTC),
+            )
             .options(
                 selectinload(AiToolRequest.target),
                 selectinload(AiToolRequest.requested_by),
                 selectinload(AiToolRequest.decided_by),
             )
-            .order_by(AiToolRequest.created_at.desc())
-            .limit(30)
+            .order_by(AiToolRequest.created_at)
+            .limit(MAX_LISTED)
         )
     ).all()
-    out = [_request_out(row) for row in rows]
-    pending = [row for row in out if row.state == "pending"]
-    done = [row for row in out if row.state != "pending"][:10]
-    return pending + done
+    return [_request_out(row) for row in rows]
+
+
+class BulkFailure(BaseModel):
+    email: str
+    reason: str
+
+
+class BulkOut(BaseModel):
+    done: int
+    failed: list[BulkFailure]
+
+
+async def _pending_for_update(db: AsyncSession, admin: User) -> list[AiToolRequest]:
+    return list(
+        (
+            await db.scalars(
+                select(AiToolRequest)
+                .where(
+                    AiToolRequest.tenant_id == admin.tenant_id,
+                    AiToolRequest.status == "pending",
+                    AiToolRequest.expires_at > datetime.now(UTC),
+                )
+                .options(selectinload(AiToolRequest.target))
+                .order_by(AiToolRequest.created_at)
+                .limit(MAX_LISTED)
+                .with_for_update()
+            )
+        ).all()
+    )
+
+
+@router.post("/requests/approve-all", response_model=BulkOut)
+async def approve_all(
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> BulkOut:
+    """Approve every waiting request. One that breaks a rule (say, the last admin) is
+    left waiting and reported; the others still go through."""
+    done = 0
+    failed: list[BulkFailure] = []
+    for row in await _pending_for_update(db, admin):
+        email = row.target.email if row.target else ""
+        try:
+            async with db.begin_nested():
+                await approve(db, row=row, admin=admin, request=request)
+            done += 1
+        except HTTPException as exc:
+            failed.append(BulkFailure(email=email, reason=str(exc.detail)))
+    await db.commit()
+    return BulkOut(done=done, failed=failed)
+
+
+@router.post("/requests/reject-all", response_model=BulkOut)
+async def reject_all(
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> BulkOut:
+    done = 0
+    for row in await _pending_for_update(db, admin):
+        await reject(db, row=row, admin=admin, request=request)
+        done += 1
+    await db.commit()
+    return BulkOut(done=done, failed=[])
 
 
 @router.post("/requests/{request_id}/approve", response_model=AiToolRequestOut)

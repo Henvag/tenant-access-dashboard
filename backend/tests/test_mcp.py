@@ -488,3 +488,101 @@ async def test_token_tool_limits(app_session_factory, client: AsyncClient) -> No
     assert (
         await client.patch(f"/ai-tools/{tool_id}", json={"allowed_tools": None}, cookies=_cookie(anna))
     ).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_company_can_turn_approval_off(app_session_factory, client: AsyncClient) -> None:
+    tenant, owner, admin, anna = await _seed(app_session_factory)
+    token = await _make_token(client, owner, write=True)
+
+    listed = (await client.get("/ai-tools", cookies=_cookie(admin))).json()
+    assert listed["approval_required"] is True
+
+    # Members cannot change it, and an AI tool token cannot reach the dashboard API.
+    assert (
+        await client.put("/ai-tools/approval", json={"approval_required": False}, cookies=_cookie(anna))
+    ).status_code == 403
+    assert (
+        await client.put(
+            "/ai-tools/approval",
+            json={"approval_required": False},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    ).status_code == 401
+
+    off = await client.put(
+        "/ai-tools/approval", json={"approval_required": False}, cookies=_cookie(admin)
+    )
+    assert off.status_code == 200 and off.json() == {"approval_required": False}
+    changed = await _events(app_session_factory, tenant, AuditEventType.ai_approval_changed)
+    assert changed[0].email == admin.email and changed[0].details == {"approval_required": False}
+
+    done = (await _tool(client, token, "deactivate_user", {"email": anna.email}))["result"]
+    assert done["isError"] is False
+    assert done["structuredContent"]["status"] == "deactivated"
+    assert done["structuredContent"]["changed"] is True
+    disabled = await _events(app_session_factory, tenant, AuditEventType.user_disabled)
+    assert disabled[0].details["via"] == "Claude" and disabled[0].details["by"] == owner.email
+    assert await _events(app_session_factory, tenant, AuditEventType.ai_action_requested) == []
+
+    # The usual rules still hold without approval.
+    owner_try = (await _tool(client, token, "deactivate_user", {"email": owner.email}))["result"]
+    assert owner_try["isError"] is True
+
+    back = await client.put(
+        "/ai-tools/approval", json={"approval_required": True}, cookies=_cookie(owner)
+    )
+    assert back.json() == {"approval_required": True}
+
+
+@pytest.mark.asyncio
+async def test_list_shows_only_waiting_and_bulk_actions(app_session_factory, client: AsyncClient) -> None:
+    tenant, owner, admin, anna = await _seed(app_session_factory)
+    async with app_session_factory() as session:
+        await set_tenant_rls(session, tenant.id)
+        extra = [
+            User(
+                tenant_id=tenant.id, email=f"p{n}@{tenant.workspace_domain}",
+                idp=IdentityProvider.google, oidc_sub=f"p{n}-{uuid4().hex[:6]}", role=UserRole.user,
+            )
+            for n in range(4)
+        ]
+        session.add_all(extra)
+        await session.flush()
+        emails = [u.email for u in extra]
+        await session.commit()
+    token = await _make_token(client, owner, write=True)
+    for email in [anna.email, *emails]:
+        await _tool(client, token, "deactivate_user", {"email": email})
+
+    pending = (await client.get("/ai-tools/requests", cookies=_cookie(admin))).json()
+    assert len(pending) == 5
+    first = pending[0]["id"]
+    await client.post(f"/ai-tools/requests/{first}/reject", cookies=_cookie(admin))
+    # Decided requests leave the list; they are in the audit log.
+    assert len((await client.get("/ai-tools/requests", cookies=_cookie(admin))).json()) == 4
+
+    rejected = await client.post("/ai-tools/requests/reject-all", cookies=_cookie(anna))
+    assert rejected.status_code == 403
+    approved = await client.post("/ai-tools/requests/approve-all", cookies=_cookie(admin))
+    assert approved.status_code == 200, approved.text
+    assert approved.json() == {"done": 4, "failed": []}
+    assert (await client.get("/ai-tools/requests", cookies=_cookie(admin))).json() == []
+    disabled = await _events(app_session_factory, tenant, AuditEventType.user_disabled)
+    assert sorted(e.email for e in disabled) == sorted(emails)
+
+
+@pytest.mark.asyncio
+async def test_approve_all_skips_what_breaks_a_rule(app_session_factory, client: AsyncClient) -> None:
+    tenant, owner, admin, anna = await _seed(app_session_factory)
+    token = await _make_token(client, owner, write=True)
+    await _tool(client, token, "deactivate_user", {"email": anna.email})
+    await _tool(client, token, "deactivate_user", {"email": admin.email})
+    # A plain admin may not switch off another admin: that one stays waiting.
+    result = (await client.post("/ai-tools/requests/approve-all", cookies=_cookie(admin))).json()
+    assert result["done"] == 1
+    assert result["failed"] == [{"email": admin.email, "reason": "cannot_disable_self"}]
+    left = (await client.get("/ai-tools/requests", cookies=_cookie(owner))).json()
+    assert [r["target_email"] for r in left] == [admin.email]
+    cleared = (await client.post("/ai-tools/requests/reject-all", cookies=_cookie(owner))).json()
+    assert cleared == {"done": 1, "failed": []}

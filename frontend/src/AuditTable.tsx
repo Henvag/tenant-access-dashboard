@@ -343,6 +343,16 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         warn: false,
       };
     }
+    case "ai_approval_changed": {
+      const on = event.details?.approval_required === true;
+      return {
+        labelKey: "audit.aiApprovalChanged",
+        tone: on ? "accent" : "warn",
+        reason: { text: on ? t("aiTools.approvalOnShort") : t("aiTools.approvalOffShort"), tone: "neutral" },
+        sentence: t(on ? "audit.aiApprovalOnDetail" : "audit.aiApprovalOffDetail"),
+        warn: false,
+      };
+    }
     case "ai_tool_changed": {
       const name = String(event.details?.name ?? "-");
       return {
