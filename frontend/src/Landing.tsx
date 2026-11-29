@@ -54,6 +54,9 @@ type SectionId = (typeof SECTIONS)[number]["id"];
 
 const APPS = ["Grafana", "Gitea", "Outline", "BookStack", "Portainer", "Slack"];
 
+/** The short list beside the sign-in card: the best-known self-hosted apps and one cloud app. */
+const WORKS_WITH = ["Grafana", "Gitea", "Outline", "Slack"];
+
 const FAQ = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 const MCP_URL = "https://tenantaccess.me/mcp";
@@ -540,7 +543,7 @@ function WorksWith() {
           <IconMicrosoft width={16} height={16} />
           Microsoft
         </li>
-        {APPS.slice(0, 3).map((name) => (
+        {WORKS_WITH.map((name) => (
           <li key={name}>
             <AppMark name={name} size="sm" />
             {name}
