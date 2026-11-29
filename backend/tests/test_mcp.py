@@ -442,3 +442,49 @@ async def test_token_never_reaches_another_company(app_session_factory, client: 
         assert (await session.scalars(select(AiToolToken))).all() == []
         anna = await session.get(User, anna_b.id)
         assert anna.disabled_at is None
+
+
+@pytest.mark.asyncio
+async def test_token_tool_limits(app_session_factory, client: AsyncClient) -> None:
+    tenant, owner, admin, anna = await _seed(app_session_factory)
+    response = await client.post(
+        "/ai-tools",
+        json={"name": "Auditor", "can_write": True, "expires_in_days": 30,
+              "allowed_tools": ["read_audit_log"]},
+        cookies=_cookie(owner),
+    )
+    assert response.status_code == 201, response.text
+    token = response.json()["token"]
+    assert response.json()["allowed_tools"] == ["read_audit_log"]
+
+    listed = (await _call(client, token, "tools/list")).json()["result"]["tools"]
+    assert [t["name"] for t in listed] == ["read_audit_log"]
+    blocked = await _tool(client, token, "deactivate_user", {"email": anna.email})
+    assert blocked["error"]["code"] == -32602
+    blocked = await _tool(client, token, "list_people")
+    assert blocked["error"]["code"] == -32602
+    assert (await _tool(client, token, "read_audit_log"))["result"]["isError"] is False
+
+    bad = await client.post(
+        "/ai-tools",
+        json={"name": "X", "allowed_tools": ["drop_tables"]},
+        cookies=_cookie(owner),
+    )
+    assert bad.status_code == 422
+    empty = await client.post("/ai-tools", json={"name": "X", "allowed_tools": []}, cookies=_cookie(owner))
+    assert empty.status_code == 422
+
+    # Another admin widens it again; the token now sees every tool its access allows.
+    tool_id = response.json()["id"]
+    changed = await client.patch(
+        f"/ai-tools/{tool_id}", json={"allowed_tools": None}, cookies=_cookie(admin)
+    )
+    assert changed.status_code == 200, changed.text
+    listed = (await _call(client, token, "tools/list")).json()["result"]["tools"]
+    assert {t["name"] for t in listed} == {"list_people", "list_apps", "read_audit_log", "deactivate_user"}
+    events = await _events(app_session_factory, tenant, AuditEventType.ai_tool_changed)
+    assert events[0].details == {"name": "Auditor", "tools": "all"}
+
+    assert (
+        await client.patch(f"/ai-tools/{tool_id}", json={"allowed_tools": None}, cookies=_cookie(anna))
+    ).status_code == 403

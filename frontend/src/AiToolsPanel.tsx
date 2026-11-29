@@ -6,6 +6,7 @@ import {
   AiToolRequest,
   createAiTool,
   decideAiToolRequest,
+  limitAiTool,
   listAiToolRequests,
   listAiTools,
   revokeAiTool,
@@ -48,6 +49,46 @@ function SetupSteps({ created }: { created: AiToolCreated }) {
       <p className="hint">{t("aiTools.otherClients", { url: created.mcp_url })}</p>
     </div>
   );
+}
+
+type McpTool = { name: string; write: boolean };
+
+function ToolPicker({
+  tools,
+  chosen,
+  onChange,
+}: {
+  tools: McpTool[];
+  chosen: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const { t } = useLang();
+  return (
+    <ul className="check-list event-list">
+      {tools.map((tool) => (
+        <li key={tool.name}>
+          <label className={chosen.includes(tool.name) ? "check-row checked" : "check-row"}>
+            <input
+              type="checkbox"
+              checked={chosen.includes(tool.name)}
+              onChange={(event) =>
+                onChange(
+                  event.target.checked
+                    ? [...chosen, tool.name]
+                    : chosen.filter((item) => item !== tool.name),
+                )
+              }
+            />
+            <span>{t(`aiTools.tool.${tool.name}` as never)}</span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function toolList(names: string[], t: (key: never) => string): string {
+  return names.map((name) => t(`aiTools.tool.${name}` as never)).join(", ");
 }
 
 function RequestsSection({
@@ -138,6 +179,10 @@ export default function AiToolsPanel() {
   const [created, setCreated] = useState<AiToolCreated | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
   const [requests, setRequests] = useState<AiToolRequest[]>([]);
+  const [limit, setLimit] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editChosen, setEditChosen] = useState<string[]>([]);
 
   useEffect(() => {
     void listAiTools()
@@ -176,13 +221,39 @@ export default function AiToolsPanel() {
   function submit(event: FormEvent) {
     event.preventDefault();
     void run("create", async () => {
-      const made = await createAiTool({ name: name.trim(), can_write: canWrite, expires_in_days: days });
+      const made = await createAiTool({
+        name: name.trim(),
+        can_write: canWrite,
+        expires_in_days: days,
+        allowed_tools: limit ? chosen.filter((item) => canWrite || !writeTools.has(item)) : null,
+      });
       const { token: _token, mcp_url: _url, ...row } = made;
       setCreated(made);
       setData((current) => (current ? { ...current, tools: [row, ...current.tools] } : current));
       setName("");
       setCanWrite(false);
       setDays(90);
+      setLimit(false);
+      setChosen([]);
+    });
+  }
+
+  function startEdit(tool: AiTool) {
+    setEditing(tool.id);
+    setEditChosen(tool.allowed_tools ?? toolsFor(tool.can_write).map((item) => item.name));
+  }
+
+  function saveEdit(tool: AiTool) {
+    void run(`limit-${tool.id}`, async () => {
+      const all = toolsFor(tool.can_write).map((item) => item.name);
+      const next = all.every((item) => editChosen.includes(item)) ? null : editChosen;
+      const updated = await limitAiTool(tool.id, next);
+      setEditing(null);
+      setData((current) =>
+        current
+          ? { ...current, tools: current.tools.map((row) => (row.id === tool.id ? updated : row)) }
+          : current,
+      );
     });
   }
 
@@ -198,6 +269,10 @@ export default function AiToolsPanel() {
   }
 
   const activeCount = data ? data.tools.filter((tool) => tool.state === "active").length : 0;
+  const mcpTools: McpTool[] = data?.mcp_tools ?? [];
+  const writeTools = new Set(mcpTools.filter((tool) => tool.write).map((tool) => tool.name));
+  const toolsFor = (write: boolean) => mcpTools.filter((tool) => write || !tool.write);
+  const newTools = chosen.filter((item) => canWrite || !writeTools.has(item));
 
   return (
     <section className="card">
@@ -264,10 +339,51 @@ export default function AiToolsPanel() {
                     {tool.via_oauth ? null : (
                       <span className="hint">{t("aiTools.endsWith", { hint: tool.key_hint })}</span>
                     )}
+                    <span className="hint">
+                      {tool.allowed_tools
+                        ? t("aiTools.onlyTools", { tools: toolList(tool.allowed_tools, t as never) })
+                        : t("aiTools.allTools")}
+                    </span>
                   </div>
+                  {editing === tool.id ? (
+                    <div className="ai-tool-limit">
+                      <ToolPicker
+                        tools={toolsFor(tool.can_write)}
+                        chosen={editChosen}
+                        onChange={setEditChosen}
+                      />
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => setEditing(null)}
+                        >
+                          {t("aiTools.cancel")}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={busy !== null || editChosen.length === 0}
+                          onClick={() => saveEdit(tool)}
+                        >
+                          {t("aiTools.saveTools")}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               </div>
               <div className="row-actions">
+                {tool.state === "active" && editing !== tool.id ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={busy !== null}
+                    onClick={() => startEdit(tool)}
+                  >
+                    {t("aiTools.editTools")}
+                  </button>
+                ) : null}
                 {confirmRevoke === tool.id ? (
                   <button
                     type="button"
@@ -328,7 +444,25 @@ export default function AiToolsPanel() {
               ))}
             </select>
           </label>
-          <button type="submit" className="btn btn-primary" disabled={busy !== null || !name.trim()}>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={limit}
+              onChange={(event) => {
+                setLimit(event.target.checked);
+                if (event.target.checked && chosen.length === 0) {
+                  setChosen(mcpTools.map((tool) => tool.name));
+                }
+              }}
+            />
+            <span>{t("aiTools.limitTools")}</span>
+          </label>
+          {limit ? <ToolPicker tools={toolsFor(canWrite)} chosen={newTools} onChange={setChosen} /> : null}
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={busy !== null || !name.trim() || (limit && newTools.length === 0)}
+          >
             {t("aiTools.create")}
           </button>
         </form>

@@ -190,8 +190,20 @@ TOOLS: list[dict[str, Any]] = [
 _BY_NAME = {tool["name"]: tool for tool in TOOLS}
 
 
+TOOL_NAMES = [tool["name"] for tool in TOOLS]
+WRITE_TOOLS = {tool["name"] for tool in TOOLS if tool.get("write")}
+
+
+def allowed(caller: ToolCaller, name: str) -> bool:
+    """Whether this token may call the tool: its access, then its own tool list."""
+    if name in WRITE_TOOLS and not caller.token.can_write:
+        return False
+    limit = caller.token.allowed_tools
+    return limit is None or name in limit
+
+
 def tools_for(caller: ToolCaller) -> list[dict[str, Any]]:
-    visible = [t for t in TOOLS if caller.token.can_write or not t.get("write")]
+    visible = [t for t in TOOLS if allowed(caller, t["name"])]
     return [{k: v for k, v in t.items() if k != "write"} for t in visible]
 
 
@@ -429,7 +441,7 @@ async def _call_tool(
     name = params.get("name")
     args = params.get("arguments") or {}
     tool = _BY_NAME.get(name) if isinstance(name, str) else None
-    if tool is None or (tool.get("write") and not caller.token.can_write):
+    if tool is None or not allowed(caller, tool["name"]):
         return _rpc_error(msg_id, INVALID_PARAMS, f"Unknown tool: {name}")
     if not isinstance(args, dict):
         return _rpc_error(msg_id, INVALID_PARAMS, "arguments must be an object")

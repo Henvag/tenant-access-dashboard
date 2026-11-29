@@ -34,10 +34,30 @@ def mcp_url() -> str:
     return f"{settings.public_origin.rstrip('/')}/mcp"
 
 
+def _check_tools(value: list[str] | None) -> list[str] | None:
+    from app.mcp.server import TOOL_NAMES
+
+    if value is None:
+        return None
+    picked = [name for name in TOOL_NAMES if name in set(value)]
+    if len(picked) != len(set(value)):
+        raise ValueError("unknown_tool")
+    if not picked:
+        raise ValueError("no_tools")
+    return picked
+
+
 class AiToolIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     can_write: bool = False
     expires_in_days: int = 90
+    # None: every tool the access allows.
+    allowed_tools: list[str] | None = None
+
+    @field_validator("allowed_tools")
+    @classmethod
+    def _tools(cls, value: list[str] | None) -> list[str] | None:
+        return _check_tools(value)
 
     @field_validator("name")
     @classmethod
@@ -55,9 +75,19 @@ class AiToolIn(BaseModel):
         return value
 
 
+class AiToolLimitIn(BaseModel):
+    allowed_tools: list[str] | None
+
+    @field_validator("allowed_tools")
+    @classmethod
+    def _tools(cls, value: list[str] | None) -> list[str] | None:
+        return _check_tools(value)
+
+
 class AiToolOut(BaseModel):
     id: UUID
     name: str
+    allowed_tools: list[str] | None = None
     owner_email: str
     owner_name: str | None
     mine: bool
@@ -77,10 +107,16 @@ class AiToolCreated(AiToolOut):
     mcp_url: str
 
 
+class McpToolInfo(BaseModel):
+    name: str
+    write: bool
+
+
 class AiToolsOut(BaseModel):
     mcp_url: str
     max_tokens: int
     tools: list[AiToolOut]
+    mcp_tools: list[McpToolInfo] = []
 
 
 def _out(row: AiToolToken, viewer: User) -> AiToolOut:
@@ -91,6 +127,7 @@ def _out(row: AiToolToken, viewer: User) -> AiToolOut:
         owner_name=row.user.display_name if row.user else None,
         mine=row.user_id == viewer.id,
         can_write=row.can_write,
+        allowed_tools=row.allowed_tools,
         via_oauth=row.client_id is not None,
         key_hint=row.key_hint,
         state=token_state(row),
@@ -113,10 +150,13 @@ async def list_ai_tools(
             .order_by(AiToolToken.created_at.desc())
         )
     ).all()
+    from app.mcp.server import TOOLS
+
     return AiToolsOut(
         mcp_url=mcp_url(),
         max_tokens=MAX_TOKENS,
         tools=[_out(row, admin) for row in rows],
+        mcp_tools=[McpToolInfo(name=t["name"], write=bool(t.get("write"))) for t in TOOLS],
     )
 
 
@@ -148,6 +188,7 @@ async def create_ai_tool(
         token_hash=hash_token(raw),
         key_hint=token_hint(raw),
         can_write=body.can_write,
+        allowed_tools=body.allowed_tools,
         created_at=now,
         expires_at=now + timedelta(days=body.expires_in_days),
     )
@@ -163,11 +204,41 @@ async def create_ai_tool(
             "name": row.name,
             "access": "read_write" if row.can_write else "read",
             "expires_in_days": body.expires_in_days,
+            **({"tools": body.allowed_tools} if body.allowed_tools is not None else {}),
         },
     )
     out = _out(row, admin)
     await db.commit()
     return AiToolCreated(**out.model_dump(), token=raw, mcp_url=mcp_url())
+
+
+@router.patch("/{tool_id}", response_model=AiToolOut)
+async def limit_ai_tool(
+    tool_id: UUID,
+    body: AiToolLimitIn,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> AiToolOut:
+    """Change which tools a token or signed-in connection may call. Any admin can."""
+    row = await db.scalar(
+        select(AiToolToken)
+        .where(AiToolToken.id == tool_id, AiToolToken.tenant_id == admin.tenant_id)
+        .options(selectinload(AiToolToken.user))
+    )
+    if row is None or row.revoked_at is not None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="ai_tool_not_found")
+    row.allowed_tools = body.allowed_tools
+    await record_admin_event(
+        db,
+        actor=admin,
+        event_type=AuditEventType.ai_tool_changed,
+        request=request,
+        details={"name": row.name, "tools": body.allowed_tools or "all"},
+    )
+    out = _out(row, admin)
+    await db.commit()
+    return out
 
 
 @router.delete("/{tool_id}", status_code=status.HTTP_204_NO_CONTENT)
