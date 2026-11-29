@@ -1032,6 +1032,17 @@ html:has(.landing) {
   font-size: 0.875rem;
 }
 
+.ai-head-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ai-mcp-mark {
+  flex: none;
+  color: var(--ink);
+}
+
 .ai-directory {
   margin-bottom: 1.25rem;
 }
