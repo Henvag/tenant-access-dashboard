@@ -55,6 +55,11 @@ class Tenant(Base):
         nullable=True,
         index=True,
     )
+    # True: an AI tool's deactivate_user waits for an admin's approval in the dashboard.
+    # False: it runs at once. Only a person in the dashboard can change it.
+    ai_approval_required: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
     plan: Mapped[TenantPlan] = mapped_column(
         Enum(TenantPlan, name="tenant_plan", create_constraint=False),
         nullable=False,

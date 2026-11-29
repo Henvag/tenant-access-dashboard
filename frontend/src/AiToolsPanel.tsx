@@ -6,7 +6,9 @@ import {
   AiToolRequest,
   createAiTool,
   decideAiToolRequest,
+  decideAllAiToolRequests,
   limitAiTool,
+  setAiApproval,
   listAiToolRequests,
   listAiTools,
   revokeAiTool,
@@ -91,23 +93,131 @@ function toolList(names: string[], t: (key: never) => string): string {
   return names.map((name) => t(`aiTools.tool.${name}` as never)).join(", ");
 }
 
+function ApprovalSetting({
+  required,
+  busy,
+  onChange,
+}: {
+  required: boolean;
+  busy: boolean;
+  onChange: (required: boolean) => void;
+}) {
+  const { t } = useLang();
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="ai-approval">
+      <label className="check-row">
+        <input
+          type="checkbox"
+          checked={required}
+          disabled={busy}
+          onChange={(event) => {
+            if (event.target.checked) {
+              setConfirming(false);
+              onChange(true);
+            } else {
+              setConfirming(true);
+            }
+          }}
+        />
+        <span>
+          <strong>{t("aiTools.approvalLabel")}</strong>
+          <br />
+          <span className="hint">
+            {required ? t("aiTools.approvalOn") : t("aiTools.approvalOff")}
+          </span>
+        </span>
+      </label>
+      {confirming ? (
+        <div className="banner error" role="alert">
+          <p>{t("aiTools.approvalWarning")}</p>
+          <div className="row-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirming(false)}>
+              {t("aiTools.cancel")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              disabled={busy}
+              onClick={() => {
+                setConfirming(false);
+                onChange(false);
+              }}
+            >
+              {t("aiTools.approvalTurnOff")}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const SHOWN_REQUESTS = 5;
+
 function RequestsSection({
   requests,
   busy,
+  note,
   onDecide,
+  onDecideAll,
 }: {
   requests: AiToolRequest[];
   busy: string | null;
+  note: string | null;
   onDecide: (row: AiToolRequest, decision: "approve" | "reject") => void;
+  onDecideAll: (decision: "approve" | "reject") => void;
 }) {
   const { lang, t } = useLang();
-  if (!requests.length) return null;
+  const [showAll, setShowAll] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
+  if (!requests.length) {
+    return note ? <p className="banner ok ai-tool-requests">{note}</p> : null;
+  }
+  const shown = showAll ? requests : requests.slice(0, SHOWN_REQUESTS);
   return (
     <div className="ai-tool-requests">
-      <h3>{t("aiTools.requestsTitle")}</h3>
+      <div className="ai-tool-requests-head">
+        <h3>{t("aiTools.requestsTitle", { count: String(requests.length) })}</h3>
+        {requests.length > 1 ? (
+          <div className="row-actions">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={busy !== null}
+              onClick={() => onDecideAll("reject")}
+            >
+              {t("aiTools.rejectAll")}
+            </button>
+            {confirmAll ? (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                disabled={busy !== null}
+                onClick={() => {
+                  setConfirmAll(false);
+                  onDecideAll("approve");
+                }}
+              >
+                {t("aiTools.approveAllConfirm", { count: String(requests.length) })}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={busy !== null}
+                onClick={() => setConfirmAll(true)}
+              >
+                {t("aiTools.approveAll")}
+              </button>
+            )}
+          </div>
+        ) : null}
+      </div>
       <p className="hint">{t("aiTools.requestsHint")}</p>
+      {note ? <p className="banner ok">{note}</p> : null}
       <ul className="app-list">
-        {requests.map((row) => {
+        {shown.map((row) => {
           const who = row.target_name ? `${row.target_name} (${row.target_email})` : row.target_email;
           return (
             <li className="app-row webhook-row" key={row.id}>
@@ -115,55 +225,47 @@ function RequestsSection({
                 <div className="app-row-text">
                   <div className="app-row-title">
                     <strong>{t("aiTools.requestDeactivate", { who })}</strong>
-                    {row.state === "approved" ? (
-                      <span className="pill pill-xs pill-ok">
-                        {t("aiTools.stateApproved", { who: row.decided_by ?? "-" })}
-                      </span>
-                    ) : row.state === "rejected" ? (
-                      <span className="pill pill-xs">
-                        {t("aiTools.stateRejected", { who: row.decided_by ?? "-" })}
-                      </span>
-                    ) : row.state === "expired" ? (
-                      <span className="pill pill-xs">{t("aiTools.stateExpired")}</span>
-                    ) : null}
                   </div>
                   <div className="app-row-meta">
                     <span className="hint">
                       {t("aiTools.requestFrom", { name: row.tool_name, owner: row.requested_by ?? "-" })}
                     </span>
                     <span className="hint">{relativeTime(row.created_at, lang)}</span>
-                    {row.state === "pending" ? (
-                      <span className="hint">
-                        {t("aiTools.requestExpires", { when: formatTimestamp(row.expires_at, lang) })}
-                      </span>
-                    ) : null}
+                    <span className="hint">
+                      {t("aiTools.requestExpires", { when: formatTimestamp(row.expires_at, lang) })}
+                    </span>
                   </div>
                 </div>
               </div>
-              {row.state === "pending" ? (
-                <div className="row-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    disabled={busy !== null}
-                    onClick={() => onDecide(row, "reject")}
-                  >
-                    {t("aiTools.reject")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    disabled={busy !== null}
-                    onClick={() => onDecide(row, "approve")}
-                  >
-                    {t("aiTools.approve")}
-                  </button>
-                </div>
-              ) : null}
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={busy !== null}
+                  onClick={() => onDecide(row, "reject")}
+                >
+                  {t("aiTools.reject")}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  disabled={busy !== null}
+                  onClick={() => onDecide(row, "approve")}
+                >
+                  {t("aiTools.approve")}
+                </button>
+              </div>
             </li>
           );
         })}
       </ul>
+      {requests.length > SHOWN_REQUESTS ? (
+        <button type="button" className="link" onClick={() => setShowAll((value) => !value)}>
+          {showAll
+            ? t("aiTools.showFewer")
+            : t("aiTools.showMore", { count: String(requests.length - SHOWN_REQUESTS) })}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -179,6 +281,7 @@ export default function AiToolsPanel() {
   const [created, setCreated] = useState<AiToolCreated | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
   const [requests, setRequests] = useState<AiToolRequest[]>([]);
+  const [requestNote, setRequestNote] = useState<string | null>(null);
   const [limit, setLimit] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
@@ -195,14 +298,35 @@ export default function AiToolsPanel() {
 
   function decide(row: AiToolRequest, decision: "approve" | "reject") {
     void run(`request-${row.id}`, async () => {
+      setRequestNote(null);
       try {
-        const updated = await decideAiToolRequest(row.id, decision);
-        setRequests((current) => current.map((item) => (item.id === row.id ? updated : item)));
+        await decideAiToolRequest(row.id, decision);
+        setRequests((current) => current.filter((item) => item.id !== row.id));
+        setRequestNote(
+          t(decision === "approve" ? "aiTools.approvedOne" : "aiTools.rejectedOne", {
+            who: row.target_email,
+          }),
+        );
       } catch (err) {
-        // Someone else may have decided first: show the current state, then the error.
+        // Someone else may have decided first: show what is still waiting, then the error.
         setRequests(await listAiToolRequests().catch(() => requests));
         throw err;
       }
+    });
+  }
+
+  function decideAll(decision: "approve" | "reject") {
+    void run("request-all", async () => {
+      setRequestNote(null);
+      const result = await decideAllAiToolRequests(decision);
+      setRequests(await listAiToolRequests().catch(() => []));
+      let text = t(decision === "approve" ? "aiTools.approvedMany" : "aiTools.rejectedMany", {
+        count: String(result.done),
+      });
+      if (result.failed.length) {
+        text += " " + t("aiTools.someLeft", { count: String(result.failed.length) });
+      }
+      setRequestNote(text);
     });
   }
 
@@ -287,7 +411,27 @@ export default function AiToolsPanel() {
           {messageForApiError(error, lang)}
         </p>
       ) : null}
-      <RequestsSection requests={requests} busy={busy} onDecide={decide} />
+      {data ? (
+        <ApprovalSetting
+          required={data.approval_required}
+          busy={busy !== null}
+          onChange={(required) =>
+            void run("approval", async () => {
+              const saved = await setAiApproval(required);
+              setData((current) =>
+                current ? { ...current, approval_required: saved.approval_required } : current,
+              );
+            })
+          }
+        />
+      ) : null}
+      <RequestsSection
+        requests={requests}
+        busy={busy}
+        note={requestNote}
+        onDecide={decide}
+        onDecideAll={decideAll}
+      />
       {created ? (
         <div className="banner info secret-banner ai-tool-banner">
           <p>{t("aiTools.tokenOnce")}</p>

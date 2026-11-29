@@ -101,6 +101,7 @@ export type AuditEventType =
   | "ai_action_requested"
   | "ai_action_rejected"
   | "ai_tool_changed"
+  | "ai_approval_changed"
   | "app_login"
   | "app_login_denied";
 
@@ -596,7 +597,15 @@ export type AiToolList = {
   max_tokens: number;
   tools: AiTool[];
   mcp_tools: { name: string; write: boolean }[];
+  approval_required: boolean;
 };
+
+export function setAiApproval(approval_required: boolean): Promise<{ approval_required: boolean }> {
+  return request<{ approval_required: boolean }>("/ai-tools/approval", {
+    method: "PUT",
+    body: JSON.stringify({ approval_required }),
+  });
+}
 
 export type AiToolCreated = AiTool & { token: string; mcp_url: string };
 
@@ -643,6 +652,12 @@ export type AiToolRequest = {
 
 export function listAiToolRequests(): Promise<AiToolRequest[]> {
   return request<AiToolRequest[]>("/ai-tools/requests");
+}
+
+export type BulkResult = { done: number; failed: { email: string; reason: string }[] };
+
+export function decideAllAiToolRequests(decision: "approve" | "reject"): Promise<BulkResult> {
+  return request<BulkResult>(`/ai-tools/requests/${decision}-all`, { method: "POST" });
 }
 
 export function decideAiToolRequest(id: string, decision: "approve" | "reject"): Promise<AiToolRequest> {

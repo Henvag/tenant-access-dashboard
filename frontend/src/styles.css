@@ -4776,3 +4776,36 @@ a.tile:active {
   text-align: right;
   margin: 6px 0 0;
 }
+
+.ai-approval {
+  margin-bottom: 16px;
+}
+
+.ai-approval > .check-row {
+  padding-left: 0;
+  align-items: flex-start;
+}
+
+.ai-approval > .check-row:hover {
+  background: transparent;
+}
+
+.ai-approval > .check-row input {
+  margin-top: 3px;
+}
+
+.ai-approval .banner p {
+  margin: 0;
+}
+
+.ai-approval .banner .row-actions {
+  margin-top: 8px;
+}
+
+.ai-tool-requests-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
