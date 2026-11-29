@@ -212,7 +212,6 @@ export default function AppsPanel({
           <div>
             <h2>{t("apps.title")}</h2>
             <p className="hint">{t("apps.story")}</p>
-            <p className="hint">{t("apps.hint", { tenant: tenantName })}</p>
             {apps !== null ? (
               <p className="hint">
                 {t("apps.usage", { used: appCount, max: maxApps })}

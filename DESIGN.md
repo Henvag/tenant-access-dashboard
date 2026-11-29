@@ -33,7 +33,8 @@ The palette is called Fjord: pale green-grey grounds, near-black type and one de
 | `--ink-2` | `#29332f` | Leads and body copy under a heading |
 | `--muted` | `#56625e` | Secondary text (5.9:1 on `--bg`) |
 | `--line` | `#dbe2e0` | Borders and row rules |
-| `--line-strong` | `#c2cbc8` | Secondary button borders, hovered cards |
+| `--line-strong` | `#c2cbc8` | Secondary button borders, hovered cards, scrollbar thumbs |
+| `--placeholder` | `#6b7672` | Placeholder text in inputs (4.7:1 on white) |
 | `--accent` | `#0a6455` | Links, focus rings, the brand mark, data that matters |
 | `--accent-soft` | `#e1efea` | Accent pills and step numbers |
 | `--danger` | `#b42318` | Refusals and destructive actions only |
@@ -61,6 +62,10 @@ The landing page has two dark surfaces, the Security section and the featured (T
 - One status colour per row. A refusal reason is red text, an ordinary reason is plain text.
 - Avatars are neutral initials. No colour per person.
 - No gradients on grounds, buttons, cards or placeholders. No glows, glass or backdrop blur.
+- The parts the browser draws carry the palette too: text selection is `--accent-soft` (a darker green
+  on night), the caret is `--accent`, scrollbars are `--line-strong` on transparent, and selects use
+  our own chevron instead of the platform arrow. (From [impeccable](https://github.com/pbakaus/impeccable)'s
+  craft floor: these are the cheapest sign a page was built rather than assembled.)
 
 ## Shape
 
@@ -82,6 +87,11 @@ The landing page has two dark surfaces, the Security section and the featured (T
 - Tables use 12px grey sentence-case headers and 1px row rules. No zebra stripes, no header band.
 - Every view must work at 390px wide with no horizontal page scroll. Wide tables scroll inside
   `.table-wrap`.
+- On a phone the dashboard nav is one row that scrolls sideways, with the current page kept in view.
+- Explanations under a card title stop at 72ch, and forms at 36rem. A label never runs the full
+  width of a wide screen.
+- Say a thing once. A row's state goes in one place (the Activity column, or a pill by the name when
+  that column is hidden), and the owner's role pill says "Owner", not "Admin".
 
 ## Landing navigation
 
