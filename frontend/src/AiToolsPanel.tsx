@@ -1,5 +1,15 @@
 import { FormEvent, useEffect, useState } from "react";
-import { AiTool, AiToolCreated, AiToolList, createAiTool, listAiTools, revokeAiTool } from "./api";
+import {
+  AiTool,
+  AiToolCreated,
+  AiToolList,
+  AiToolRequest,
+  createAiTool,
+  decideAiToolRequest,
+  listAiToolRequests,
+  listAiTools,
+  revokeAiTool,
+} from "./api";
 import CopyButton from "./CopyButton";
 import { formatTimestamp, messageForApiError, relativeTime } from "./format";
 import { useLang } from "./i18n";
@@ -40,6 +50,83 @@ function SetupSteps({ created }: { created: AiToolCreated }) {
   );
 }
 
+function RequestsSection({
+  requests,
+  busy,
+  onDecide,
+}: {
+  requests: AiToolRequest[];
+  busy: string | null;
+  onDecide: (row: AiToolRequest, decision: "approve" | "reject") => void;
+}) {
+  const { lang, t } = useLang();
+  if (!requests.length) return null;
+  return (
+    <div className="ai-tool-requests">
+      <h3>{t("aiTools.requestsTitle")}</h3>
+      <p className="hint">{t("aiTools.requestsHint")}</p>
+      <ul className="app-list">
+        {requests.map((row) => {
+          const who = row.target_name ? `${row.target_name} (${row.target_email})` : row.target_email;
+          return (
+            <li className="app-row webhook-row" key={row.id}>
+              <div className="app-row-main">
+                <div className="app-row-text">
+                  <div className="app-row-title">
+                    <strong>{t("aiTools.requestDeactivate", { who })}</strong>
+                    {row.state === "approved" ? (
+                      <span className="pill pill-xs pill-ok">
+                        {t("aiTools.stateApproved", { who: row.decided_by ?? "-" })}
+                      </span>
+                    ) : row.state === "rejected" ? (
+                      <span className="pill pill-xs">
+                        {t("aiTools.stateRejected", { who: row.decided_by ?? "-" })}
+                      </span>
+                    ) : row.state === "expired" ? (
+                      <span className="pill pill-xs">{t("aiTools.stateExpired")}</span>
+                    ) : null}
+                  </div>
+                  <div className="app-row-meta">
+                    <span className="hint">
+                      {t("aiTools.requestFrom", { name: row.tool_name, owner: row.requested_by ?? "-" })}
+                    </span>
+                    <span className="hint">{relativeTime(row.created_at, lang)}</span>
+                    {row.state === "pending" ? (
+                      <span className="hint">
+                        {t("aiTools.requestExpires", { when: formatTimestamp(row.expires_at, lang) })}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+              {row.state === "pending" ? (
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={busy !== null}
+                    onClick={() => onDecide(row, "reject")}
+                  >
+                    {t("aiTools.reject")}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    disabled={busy !== null}
+                    onClick={() => onDecide(row, "approve")}
+                  >
+                    {t("aiTools.approve")}
+                  </button>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export default function AiToolsPanel() {
   const { lang, t } = useLang();
   const [data, setData] = useState<AiToolList | null>(null);
@@ -50,12 +137,29 @@ export default function AiToolsPanel() {
   const [days, setDays] = useState<number>(90);
   const [created, setCreated] = useState<AiToolCreated | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
+  const [requests, setRequests] = useState<AiToolRequest[]>([]);
 
   useEffect(() => {
     void listAiTools()
       .then(setData)
       .catch((err) => setError(err instanceof Error ? err.message : "error"));
+    void listAiToolRequests()
+      .then(setRequests)
+      .catch(() => setRequests([]));
   }, []);
+
+  function decide(row: AiToolRequest, decision: "approve" | "reject") {
+    void run(`request-${row.id}`, async () => {
+      try {
+        const updated = await decideAiToolRequest(row.id, decision);
+        setRequests((current) => current.map((item) => (item.id === row.id ? updated : item)));
+      } catch (err) {
+        // Someone else may have decided first: show the current state, then the error.
+        setRequests(await listAiToolRequests().catch(() => requests));
+        throw err;
+      }
+    });
+  }
 
   async function run(key: string, action: () => Promise<void>) {
     setBusy(key);
@@ -108,6 +212,7 @@ export default function AiToolsPanel() {
           {messageForApiError(error, lang)}
         </p>
       ) : null}
+      <RequestsSection requests={requests} busy={busy} onDecide={decide} />
       {created ? (
         <div className="banner info secret-banner ai-tool-banner">
           <p>{t("aiTools.tokenOnce")}</p>

@@ -95,3 +95,43 @@ class McpAuthCode(Base):
     code_challenge: Mapped[str] = mapped_column(String(128), nullable=False)
     can_write: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AiToolRequest(Base):
+    """A risky action an AI tool asked for. Nothing happens until an admin approves it
+    in the dashboard. Tenant data under FORCE RLS."""
+
+    __tablename__ = "ai_tool_requests"
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # The token that asked. Kept by name too, since tokens can be deleted with their owner.
+    token_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("ai_tool_tokens.id", ondelete="SET NULL"), nullable=True
+    )
+    token_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    # The admin the token acts as.
+    requested_by_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    # Only "deactivate_user" today.
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    target_user_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # pending, approved, rejected. A pending request past expires_at counts as expired.
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decided_by_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    target: Mapped["User"] = relationship(foreign_keys=[target_user_id])
+    requested_by: Mapped["User | None"] = relationship(foreign_keys=[requested_by_id])
+    decided_by: Mapped["User | None"] = relationship(foreign_keys=[decided_by_id])

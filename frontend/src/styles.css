@@ -4736,3 +4736,12 @@ a.tile:active {
   margin-bottom: 1.25rem;
   border-bottom: 1px solid var(--line);
 }
+
+.ai-tool-requests {
+  margin-bottom: 20px;
+}
+
+.ai-tool-requests h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}

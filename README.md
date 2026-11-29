@@ -8,7 +8,7 @@ I wanted a small, finished project that shows how I think about multi-tenant Saa
 
 [![CI](https://github.com/Henvag/tenant-access-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/Henvag/tenant-access-dashboard/actions/workflows/ci.yml)
 
-**Use it from Claude:** Tenant Access is in [Claude's connector directory](https://claude.ai/directory/connectors/tenant-access). It is a remote MCP server at `https://tenantaccess.me/mcp`: an admin adds it in Claude (or ChatGPT, Codex or another MCP client), signs in with OAuth, and asks about people, apps and the audit log, or deactivates someone who left. See [Connect an AI assistant (MCP)](#connect-an-ai-assistant-mcp).
+**Use it from Claude:** Tenant Access is in [Claude's connector directory](https://claude.ai/directory/connectors/tenant-access). It is a remote MCP server at `https://tenantaccess.me/mcp`: an admin adds it in Claude (or ChatGPT, Codex or another MCP client), signs in with OAuth, and asks about people, apps and the audit log, or asks to deactivate someone who left (an admin approves it in the dashboard). See [Connect an AI assistant (MCP)](#connect-an-ai-assistant-mcp).
 
 **Try it in a minute:** open https://tenantaccess.me and watch the 25-second product film, or press **Explore the live demo** to land in a sample company (Nordlys Analytics) as its owner. No account needed, and the demo is read-only.
 
@@ -165,7 +165,7 @@ The dashboard serves a remote [Model Context Protocol](https://modelcontextproto
 | `list_people` | read | People in the company, their role, status and last sign-in |
 | `list_apps` | read | Connected apps and who may open each one |
 | `read_audit_log` | read | Recent audit events, filtered by time or type |
-| `deactivate_user` | write | Deactivates a person everywhere, same as the dashboard button |
+| `deactivate_user` | write | Asks to deactivate a person everywhere; runs when an admin approves it under AI tools |
 
 - **Sign-in:** OAuth (authorization code with PKCE) and dynamic client registration (RFC 7591), discovered via RFC 9728 and RFC 8414 metadata. Only admins can approve the consent page, and they pick read-only or read and write. Access tokens last an hour, refresh tokens rotate.
 - **Tokens instead:** admins can also make a scoped token under **AI tools** for clients without OAuth, such as Claude Code or Codex in a terminal.
