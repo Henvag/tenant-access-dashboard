@@ -42,11 +42,17 @@ class SigningKey(Base):
 
 
 class SamlCertificate(Base):
-    """Key pair and self-signed certificate we sign SAML responses with. Global."""
+    """Key pair and self-signed certificate a company's SAML responses are signed with.
+
+    One per company (tenant_id). Rows with tenant_id NULL are the retired global one.
+    """
 
     __tablename__ = "saml_certificates"
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=True
+    )
     private_pem: Mapped[str] = mapped_column(Text, nullable=False)
     certificate_pem: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

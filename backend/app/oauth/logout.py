@@ -29,6 +29,7 @@ from app.models import (
 )
 from app.agents.secrets import decrypt_secret
 from app.oauth import connectors, keys
+from app.safe_http import public_client
 from app.config import settings
 
 logger = logging.getLogger("app.logout")
@@ -135,7 +136,8 @@ async def end_app_sessions(db: AsyncSession, user: User) -> list[dict[str, str]]
         if not backchannel:
             return []
         key = await keys.active_key(db)
-        async with httpx.AsyncClient(timeout=3.0) as client:
+        # Logout URLs are typed in by admins: only public addresses (app/safe_http.py).
+        async with public_client(timeout=3.0) as client:
             return await asyncio.gather(
                 *[_post_logout(client, key, user, a.client) for a in backchannel]
             )

@@ -1,3 +1,4 @@
+import ipaddress
 from datetime import datetime
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -90,6 +91,19 @@ def _clean_logout(value: str | None) -> str | None:
         return None
     if not cleaned.startswith("https://"):
         raise ValueError("logout URL must be https")
+    # We POST to it from our server, so it must be a public address (checked again,
+    # after DNS, when we send: app/safe_http.py).
+    host = (urlsplit(cleaned).hostname or "").lower()
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if (
+        host == "localhost"
+        or host.endswith((".localhost", ".internal", ".local"))
+        or (literal is not None and not literal.is_global)
+    ):
+        raise ValueError("logout URL must be a public address")
     return cleaned
 
 

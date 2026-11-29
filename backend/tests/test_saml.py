@@ -343,3 +343,22 @@ async def test_patch_saml_fields(client: AsyncClient, app_session_factory):
         f"/apps/{app['id']}", json={"redirect_uris": [ACS]}, cookies=cookies
     )
     assert redirects.json()["detail"] == "saml_no_redirects"
+
+
+async def test_each_company_signs_with_its_own_certificate(app_session_factory, client) -> None:
+    """A shared key would let an app that checks only the signature accept another
+    company's response."""
+    pems = []
+    apps = []
+    for _ in range(2):
+        _, admin, _ = await _seed(app_session_factory)
+        app = await _register(client, admin)
+        pem = await client.get(urlsplit(app["saml_certificate_url"]).path)
+        assert pem.status_code == 200
+        pems.append(pem.text)
+        apps.append(app)
+    assert pems[0] != pems[1]
+    # The same company keeps the same certificate, also after a restart.
+    certs.reset_cache()
+    again = await client.get(urlsplit(apps[1]["saml_certificate_url"]).path)
+    assert again.text == pems[1]
