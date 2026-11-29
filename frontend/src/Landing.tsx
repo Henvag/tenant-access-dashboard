@@ -365,6 +365,7 @@ export default function Landing({
         <span className="landing-footer-links">
           <a href={pagePath("privacy", lang)}>{t("landing.privacy")}</a>
           <a href={pagePath("dpa", lang)}>{t("landing.dpa")}</a>
+          <a href={pagePath("terms", lang)}>{t("landing.terms")}</a>
         </span>
       </footer>
     </main>

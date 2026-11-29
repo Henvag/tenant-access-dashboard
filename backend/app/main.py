@@ -152,6 +152,8 @@ PAGES = {
     "personvern": "personvern/index.html",
     "dpa": "dpa/index.html",
     "databehandleravtale": "databehandleravtale/index.html",
+    "terms": "terms/index.html",
+    "vilkar": "vilkar/index.html",
 }
 
 

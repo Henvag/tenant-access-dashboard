@@ -8,6 +8,8 @@
 //   dist/personvern/index.html  privacy, Norwegian          /personvern
 //   dist/dpa/index.html         data processing agreement   /dpa
 //   dist/databehandleravtale/index.html  same, Norwegian    /databehandleravtale
+//   dist/terms/index.html       terms of service            /terms
+//   dist/vilkar/index.html      same, Norwegian             /vilkar
 //   dist/404.html               what the backend sends with a 404
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -79,4 +81,6 @@ write("privacy/index.html", build("privacy", "en"));
 write("personvern/index.html", build("privacy", "no"));
 write("dpa/index.html", build("dpa", "en"));
 write("databehandleravtale/index.html", build("dpa", "no"));
+write("terms/index.html", build("terms", "en"));
+write("vilkar/index.html", build("terms", "no"));
 write("404.html", build("notFound", "en"));

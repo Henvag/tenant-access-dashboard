@@ -353,3 +353,15 @@ async def test_deactivating_the_owner_ends_the_connection(client: AsyncClient, a
         },
     )
     assert refresh.status_code == 400
+
+
+async def test_openai_apps_challenge(client, monkeypatch) -> None:
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "openai_apps_challenge", "")
+    assert (await client.get("/.well-known/openai-apps-challenge")).status_code == 404
+    monkeypatch.setattr(settings, "openai_apps_challenge", " tok_123\n")
+    response = await client.get("/.well-known/openai-apps-challenge")
+    assert response.status_code == 200
+    assert response.text == "tok_123"
+    assert response.headers["content-type"].startswith("text/plain")

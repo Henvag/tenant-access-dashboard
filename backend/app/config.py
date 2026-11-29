@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     cloudflare_account_id: str = ""
     cloudflare_ai_token: str = ""
     ask_builtin_model: str = "@cf/google/gemma-4-26b-a4b-it"
+    # Domain check for the OpenAI plugin directory: the token its portal shows, served as
+    # plain text at /.well-known/openai-apps-challenge. Public by design, not a secret.
+    openai_apps_challenge: str = ""
     # Encrypts stored AI provider keys. Separate from SESSION_SECRET (see agents/secrets.py).
     data_encryption_key: str = ""
     # Sign-in cookie lifetime. Starlette's default is 14 days.

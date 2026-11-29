@@ -21,6 +21,8 @@ def _static(tmp_path: Path, *, prerendered: bool = True) -> Path:
             "personvern/index.html": "privacy-no",
             "dpa/index.html": "dpa-en",
             "databehandleravtale/index.html": "dpa-no",
+            "terms/index.html": "terms-en",
+            "vilkar/index.html": "terms-no",
             "404.html": "not-found",
         }.items():
             (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
@@ -50,6 +52,8 @@ def test_each_page_has_its_own_address(tmp_path: Path) -> None:
         "/personvern": "privacy-no",
         "/dpa": "dpa-en",
         "/databehandleravtale": "dpa-no",
+        "/terms": "terms-en",
+        "/vilkar": "terms-no",
     }.items():
         response = client.get(path)
         assert response.status_code == 200, path

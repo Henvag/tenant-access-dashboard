@@ -27,7 +27,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Form, Request, status
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -139,6 +139,15 @@ def authorization_server_metadata() -> dict:
 @router.get("/.well-known/oauth-authorization-server")
 async def oauth_authorization_server() -> dict:
     return authorization_server_metadata()
+
+
+@router.get("/.well-known/openai-apps-challenge")
+async def openai_apps_challenge() -> PlainTextResponse:
+    """The OpenAI plugin directory's domain check: the exact token, nothing else."""
+    token = settings.openai_apps_challenge.strip()
+    if not token:
+        return PlainTextResponse("Not found", status_code=status.HTTP_404_NOT_FOUND)
+    return PlainTextResponse(token)
 
 
 # ---------- dynamic client registration (RFC 7591) ----------

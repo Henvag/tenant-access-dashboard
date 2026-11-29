@@ -39,6 +39,7 @@ const en = {
   "landing.plan.business.for": "For bigger teams that want a year of audit history.",
   "landing.privacy": "Privacy and hosting",
   "landing.dpa": "Data processing agreement",
+  "landing.terms": "Terms of service",
   "landing.navLabel": "Sections",
   "landing.nav.how": "How it works",
   "landing.nav.apps": "Apps",
@@ -881,6 +882,7 @@ const no: Record<TKey, string> = {
   "landing.plan.business.for": "For større team som vil ha et års revisjonslogg.",
   "landing.privacy": "Personvern og drift",
   "landing.dpa": "Databehandleravtale",
+  "landing.terms": "Vilkår for bruk",
   "landing.navLabel": "Seksjoner",
   "landing.nav.how": "Slik virker det",
   "landing.nav.apps": "Apper",
@@ -1708,6 +1710,7 @@ export function pageTitle(page: PageId | "notFound", lang: Lang): string {
   if (page === "notFound") return `${translate(lang, "notFound.title")} · Tenant Access`;
   if (page === "privacy") return `${translate(lang, "landing.privacy")} · Tenant Access`;
   if (page === "dpa") return lang === "no" ? "Databehandleravtale · Tenant Access" : "Data processing agreement · Tenant Access";
+  if (page === "terms") return lang === "no" ? "Vilkår for bruk · Tenant Access" : "Terms of service · Tenant Access";
   return translate(lang, "app.title");
 }
 
