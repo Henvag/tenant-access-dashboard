@@ -3,6 +3,8 @@ import {
   AuditEvent,
   Company,
   downloadAuditCsv,
+  verifyAuditChain,
+  type AuditChainCheck,
   ensureCompanyInvite,
   fetchCompanyLogo,
   listAuditEvents,
@@ -752,23 +754,64 @@ function InviteLinkControls({ domain }: { domain: string }) {
 function AuditExportButton() {
   const { lang, t } = useLang();
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState<AuditChainCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const count = (value: number) => value.toLocaleString(lang === "no" ? "nb-NO" : "en-GB");
   return (
     <div className="card-head-actions">
-      <button
-        type="button"
-        className="btn btn-ghost"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          setError(null);
-          void downloadAuditCsv()
-            .catch((err) => setError(err instanceof Error ? err.message : "error"))
-            .finally(() => setBusy(false));
-        }}
-      >
-        {busy ? t("audit.exporting") : t("audit.export")}
-      </button>
+      <div className="audit-actions">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={checking}
+          onClick={() => {
+            setChecking(true);
+            setError(null);
+            void verifyAuditChain()
+              .then(setCheck)
+              .catch((err) => setError(err instanceof Error ? err.message : "error"))
+              .finally(() => setChecking(false));
+          }}
+        >
+          {checking ? t("audit.checking") : t("audit.check")}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setError(null);
+            void downloadAuditCsv()
+              .catch((err) => setError(err instanceof Error ? err.message : "error"))
+              .finally(() => setBusy(false));
+          }}
+        >
+          {busy ? t("audit.exporting") : t("audit.export")}
+        </button>
+      </div>
+      {check ? (
+        <p className={check.ok ? "hint audit-check" : "hint audit-check error-text"} role="status">
+          {check.demo
+            ? t("audit.checkDemo")
+            : check.ok
+              ? t("audit.checkOk", { count: count(check.checked) })
+              : t(check.problem === "missing" ? "audit.checkMissing" : "audit.checkChanged", {
+                  seq: String(check.broken_at ?? "-"),
+                })}
+          {check.ok && check.head_hash ? (
+            <>
+              {" "}
+              {t("audit.checkHead", { seq: String(check.head_seq) })}{" "}
+              <code className="mono" title={check.head_hash}>
+                {check.head_hash.slice(0, 16)}
+              </code>
+            </>
+          ) : null}
+          {check.unsealed ? <> {t("audit.checkUnsealed", { count: count(check.unsealed) })}</> : null}
+        </p>
+      ) : null}
       {error ? (
         <p className="hint error-text" role="alert">
           {messageForApiError(error, lang)}

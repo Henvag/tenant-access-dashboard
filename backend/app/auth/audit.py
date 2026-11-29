@@ -13,6 +13,10 @@ async def _append(session: AsyncSession, event: AuditEvent) -> AuditEvent:
     """Write the audit row and queue its webhooks in the same transaction."""
     from app.webhooks.service import enqueue_for_event
 
+    from app.auth.audit_chain import seal
+
+    if not is_demo_tenant(event.tenant_id):
+        await seal(session, event)
     session.add(event)
     await session.flush()
     await enqueue_for_event(session, event)

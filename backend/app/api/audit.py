@@ -8,7 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from pydantic import BaseModel
+
 from app.api.deps import require_admin
+from app.auth.audit_chain import verify_chain
 from app.auth.audit import record_admin_event
 from app.billing.plans import retention_cutoff
 from app.db import get_db
@@ -63,6 +66,8 @@ CSV_COLUMNS = (
     "error_code",
     "ip_address",
     "details",
+    "chain_seq",
+    "chain_hash",
 )
 # A cell starting with one of these runs as a formula in Excel or Sheets.
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -73,6 +78,32 @@ def csv_safe(value: object) -> str:
     if text.startswith(_FORMULA_PREFIXES):
         return "'" + text
     return text
+
+
+class ChainCheckOut(BaseModel):
+    ok: bool
+    demo: bool = False
+    checked: int
+    head_seq: int
+    head_hash: str | None
+    broken_at: int | None
+    problem: str | None
+    unsealed: int
+
+
+@router.get("/verify", response_model=ChainCheckOut)
+async def verify_audit_chain(
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> ChainCheckOut:
+    """Walk the company's audit hash chain from the first event. See app/auth/audit_chain.py."""
+    if is_demo_tenant(admin.tenant_id):
+        return ChainCheckOut(
+            ok=True, demo=True, checked=0, head_seq=0, head_hash=None,
+            broken_at=None, problem=None, unsealed=0,
+        )
+    result = await verify_chain(db, admin.tenant_id)
+    return ChainCheckOut(**result)
 
 
 @router.get("/export.csv")
@@ -113,6 +144,8 @@ async def export_audit_csv(
                 csv_safe(event.error_code),
                 csv_safe(event.ip_address),
                 csv_safe(json.dumps(event.details, sort_keys=True) if event.details else None),
+                csv_safe(event.chain_seq),
+                csv_safe(event.chain_hash),
             ]
         )
 

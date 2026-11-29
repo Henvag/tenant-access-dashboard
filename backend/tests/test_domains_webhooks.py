@@ -274,7 +274,7 @@ async def test_audit_export_is_csv_for_own_tenant_and_is_audited(
     assert first.headers["content-type"].startswith("text/csv")
     assert "attachment" in first.headers["content-disposition"]
     lines = first.text.strip().splitlines()
-    assert lines[0] == "created_at,event_type,email,display_name,idp,error_code,ip_address,details"
+    assert lines[0] == "created_at,event_type,email,display_name,idp,error_code,ip_address,details,chain_seq,chain_hash"
     assert any("domain_added" in line for line in lines[1:])
 
     other = await client.get("/audit/export.csv", cookies=_cookie(owner_b))

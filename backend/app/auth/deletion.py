@@ -21,7 +21,7 @@ from app.models import AuditEvent, PartnerInvite, PendingAppGrant, Tenant, User
 DELETED_EMAIL = ""
 
 # Audit details that can hold another person's address.
-_DETAIL_EMAIL_KEYS = ("by", "email")
+_DETAIL_EMAIL_KEYS = ("by", "email", "target", "owner")
 
 
 async def forget_person(session: AsyncSession, user: User) -> None:
