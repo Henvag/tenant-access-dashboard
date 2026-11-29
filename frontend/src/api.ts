@@ -377,6 +377,21 @@ export function listAuditEvents(limit = 50): Promise<AuditEvent[]> {
 }
 
 /** Download every audit row the plan keeps as a CSV file. */
+export type AuditChainCheck = {
+  ok: boolean;
+  demo: boolean;
+  checked: number;
+  head_seq: number;
+  head_hash: string | null;
+  broken_at: number | null;
+  problem: "changed" | "missing" | null;
+  unsealed: number;
+};
+
+export function verifyAuditChain(): Promise<AuditChainCheck> {
+  return request<AuditChainCheck>("/audit/verify");
+}
+
 export async function downloadAuditCsv(): Promise<void> {
   const response = await fetch(`${API_BASE}/audit/export.csv`, {
     cache: "no-store",

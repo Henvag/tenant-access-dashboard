@@ -4763,3 +4763,16 @@ a.tile:active {
   flex-direction: column;
   gap: 8px;
 }
+
+.audit-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.audit-check {
+  max-width: 28rem;
+  text-align: right;
+  margin: 6px 0 0;
+}
