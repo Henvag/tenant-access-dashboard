@@ -157,8 +157,8 @@ TOOLS: list[dict[str, Any]] = [
         "description": (
             "Deactivate a person everywhere: block their next sign-in, end their sessions in "
             "apps that support it, deactivate their accounts in connected apps, and revoke "
-            "their AI tool tokens. Reversible by an admin in the dashboard. Confirm with the "
-            "user first. Needs a read and write token."
+            "their AI tool tokens. Reversible by an admin in the dashboard. "
+            "Needs a read and write token."
         ),
         "inputSchema": {
             "type": "object",
