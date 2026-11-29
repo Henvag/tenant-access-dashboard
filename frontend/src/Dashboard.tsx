@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AuditEvent,
   Company,
@@ -170,6 +170,19 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
     }
   }
 
+  // On a phone the nav is one sideways-scrolling row; keep the current page's item in it.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>(".nav-item.active");
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    const left = active.offsetLeft - nav.offsetLeft;
+    const right = left + active.offsetWidth;
+    if (left < nav.scrollLeft || right > nav.scrollLeft + nav.clientWidth) {
+      nav.scrollLeft = left - 16;
+    }
+  }, [view]);
+
   useEffect(() => {
     if (!me.has_logo) {
       setLogoUrl(null);
@@ -280,7 +293,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
           ) : null}
         </div>
 
-        <nav className="nav" aria-label={t("nav.label")}>
+        <nav className="nav" ref={navRef} aria-label={t("nav.label")}>
           <button
             type="button"
             className={view === "overview" ? "nav-item active" : "nav-item"}
@@ -362,10 +375,11 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
                 {actorIsOwner ? (
                   <IconShield width={12} height={12} className="me-role-icon" />
                 ) : null}
-                {isAdmin ? t("role.admin") : t("role.member")}
-                {actorIsOwner ? (
-                  <span className="me-owner-hint">{t("role.ownerLabel")}</span>
-                ) : null}
+                {actorIsOwner
+                  ? t("role.ownerLabel")
+                  : isAdmin
+                    ? t("role.admin")
+                    : t("role.member")}
               </span>
             </div>
           </div>

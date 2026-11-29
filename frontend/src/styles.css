@@ -10,6 +10,8 @@
   --muted: #56625e;
   --line: #dbe2e0;
   --line-strong: #c2cbc8;
+  /* Placeholder text: lighter than --muted, still 4.7:1 on white. */
+  --placeholder: #6b7672;
 
   --accent: #0a6455;
   --accent-strong: #084c41;
@@ -72,6 +74,35 @@ body {
   color: var(--ink);
   line-height: 1.5;
   font-size: 14px;
+}
+
+/* Browser surfaces: selection, caret and scrollbars in the palette, not the defaults. */
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.landing-night ::selection,
+.plan-card-featured ::selection {
+  background: #24463d;
+  color: var(--night-ink);
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
+}
+
+html {
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* Explanations under a card title stay at a readable line length. */
+.card-head .hint,
+.panel-head .hint,
+.card > .hint,
+.panel > .hint {
+  max-width: 72ch;
 }
 
 h1,
@@ -285,7 +316,7 @@ input {
 }
 
 input::placeholder {
-  color: #9aa6b8;
+  color: var(--placeholder);
 }
 
 input:focus {
@@ -2118,13 +2149,6 @@ html:has(.landing) {
   color: var(--accent);
 }
 
-.me-owner-hint {
-  font-size: 0.75rem;
-  font-weight: 600;
-  opacity: 0.75;
-  letter-spacing: 0.02em;
-}
-
 .content {
   padding: 2rem clamp(1.25rem, 3vw, 2.5rem) 3rem;
   max-width: 1200px;
@@ -2915,7 +2939,17 @@ select:focus {
 }
 
 textarea::placeholder {
-  color: #9aa6b8;
+  color: var(--placeholder);
+}
+
+/* Native selects draw the platform arrow; use one chevron in the palette instead. */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2356625e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.8rem center;
+  padding-right: 2.25rem;
+  cursor: pointer;
 }
 
 fieldset.field {
@@ -3298,6 +3332,15 @@ fieldset.field legend {
   gap: 0.75rem;
 }
 
+/* A tile wrapped in a tooltip still fills its grid cell. */
+.tile-grid > .tip {
+  display: flex;
+}
+
+.tile-grid > .tip > .tile {
+  flex: 1;
+}
+
 .tile {
   display: flex;
   align-items: center;
@@ -3594,6 +3637,13 @@ a.tile:active {
 }
 
 /* ---------- Responsive ---------- */
+/* Repeats what a .col-optional column says, for widths where that column is hidden. */
+@media (min-width: 1101px) {
+  .narrow-only {
+    display: none;
+  }
+}
+
 @media (max-width: 1100px) {
   .col-optional {
     display: none;
@@ -3638,13 +3688,22 @@ a.tile:active {
     width: 100%;
   }
 
+  /* One row that scrolls sideways, instead of three wrapped rows above the page. */
   .nav {
     order: 2;
     flex-direction: row;
-    flex-wrap: wrap;
-    width: 100%;
+    flex-wrap: nowrap;
+    width: calc(100% + 2rem);
+    margin: 0 -1rem;
+    padding: 0 1rem;
     gap: 0.3rem;
-    overflow: visible;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding-inline: 1rem;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
   }
 
   .nav-item {
@@ -4067,6 +4126,7 @@ a.tile:active {
 
 .webhook-form .field {
   width: 100%;
+  max-width: 36rem;
   margin-bottom: 0;
 }
 

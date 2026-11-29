@@ -58,7 +58,9 @@ export default function AppTiles({
         </div>
       ) : (
         <>
-          <p className="hint fine myapps-session">{t("myapps.sessionHint")}</p>
+          {signedInEmail ? null : (
+            <p className="hint fine myapps-session">{t("myapps.sessionHint")}</p>
+          )}
           <div className="tile-grid">
             {apps.map((app) =>
               app.launch_url ? (
