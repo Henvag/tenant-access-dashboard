@@ -60,6 +60,7 @@ const WORKS_WITH = ["Grafana", "Gitea", "Outline", "Slack"];
 const FAQ = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 const MCP_URL = "https://tenantaccess.me/mcp";
+const CLAUDE_LISTING = "https://claude.ai/directory/connectors/tenant-access";
 const MCP_DOCS = "https://github.com/Henvag/tenant-access-dashboard/blob/main/docs/mcp.md";
 
 export default function Landing({
@@ -303,6 +304,10 @@ export default function Landing({
                 <li key={n}>{t(`landing.ai.prompt${n}`)}</li>
               ))}
             </ul>
+            <p className="ai-example-head">{t("landing.ai.inClaude")}</p>
+            <a className="btn btn-secondary ai-directory" href={CLAUDE_LISTING}>
+              {t("landing.ai.directory")}
+            </a>
             <p className="ai-example-head">{t("landing.ai.connect")}</p>
             <div className="ai-url">
               <code className="mono">{MCP_URL}</code>

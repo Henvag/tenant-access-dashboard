@@ -58,7 +58,7 @@ On the free Render plan the service sleeps when idle, so the first call after a 
 
 ## Sign in with OAuth (claude.ai, ChatGPT, Codex)
 
-Clients that support MCP authorization can connect without a pasted token. In claude.ai, add a custom connector with the URL `https://tenantaccess.me/mcp` and click Connect.
+Clients that support MCP authorization can connect without a pasted token. In Claude, open [Tenant Access in the connector directory](https://claude.ai/directory/connectors/tenant-access) and click Connect. In other clients, add the URL `https://tenantaccess.me/mcp`.
 
 1. `/mcp` answers a request without a token with `401` and `WWW-Authenticate: Bearer resource_metadata="https://tenantaccess.me/.well-known/oauth-protected-resource/mcp"`.
 2. That metadata (RFC 9728) names `https://tenantaccess.me` as the authorization server. Its metadata is at `/.well-known/oauth-authorization-server` (RFC 8414), and also in `/.well-known/openid-configuration`.
@@ -72,5 +72,5 @@ A connection made this way is an AI tool row like a pasted token. It shows under
 
 ## Directory listings
 
-- **Claude**: the Connectors Directory, submitted at claude.ai/directory/manage. It needs OAuth, a title and read-only or destructive marker on every tool (done), a privacy policy, public docs, a support contact and a reviewer test account.
+- **Claude**: listed in the Connectors Directory since 29 November 2026: https://claude.ai/directory/connectors/tenant-access. Listing changes go through claude.ai/directory/manage and are reviewed again.
 - **ChatGPT and Codex**: OpenAI's plugin directory, one listing for both. It needs a verified developer, domain verification at `/.well-known/openai-apps-challenge`, a privacy policy, a reviewer test account without MFA, test cases and a demo video.

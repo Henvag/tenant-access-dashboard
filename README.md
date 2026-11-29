@@ -8,7 +8,7 @@ I wanted a small, finished project that shows how I think about multi-tenant Saa
 
 [![CI](https://github.com/Henvag/tenant-access-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/Henvag/tenant-access-dashboard/actions/workflows/ci.yml)
 
-**Use it from Claude:** Tenant Access is also a remote MCP server at `https://tenantaccess.me/mcp`. An admin adds it as a connector in Claude (or Codex, or another MCP client), signs in with OAuth, and asks about people, apps and the audit log, or deactivates someone who left. See [Connect an AI assistant (MCP)](#connect-an-ai-assistant-mcp).
+**Use it from Claude:** Tenant Access is in [Claude's connector directory](https://claude.ai/directory/connectors/tenant-access). It is a remote MCP server at `https://tenantaccess.me/mcp`: an admin adds it in Claude (or ChatGPT, Codex or another MCP client), signs in with OAuth, and asks about people, apps and the audit log, or deactivates someone who left. See [Connect an AI assistant (MCP)](#connect-an-ai-assistant-mcp).
 
 **Try it in a minute:** open https://tenantaccess.me and watch the 25-second product film, or press **Explore the live demo** to land in a sample company (Nordlys Analytics) as its owner. No account needed, and the demo is read-only.
 

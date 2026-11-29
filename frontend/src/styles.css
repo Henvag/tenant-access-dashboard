@@ -1032,6 +1032,10 @@ html:has(.landing) {
   font-size: 0.875rem;
 }
 
+.ai-directory {
+  margin-bottom: 1.25rem;
+}
+
 .ai-docs {
   display: inline-block;
   color: var(--accent-strong);
