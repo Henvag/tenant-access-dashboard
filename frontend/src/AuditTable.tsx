@@ -343,6 +343,28 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         warn: false,
       };
     }
+    case "ai_action_requested": {
+      const name = String(event.details?.via ?? "-");
+      const target = String(event.details?.target ?? "-");
+      return {
+        labelKey: "audit.aiActionRequested",
+        tone: "warn",
+        reason: { text: name, tone: "neutral" },
+        sentence: t("audit.aiActionRequestedDetail", { name, target }),
+        warn: false,
+      };
+    }
+    case "ai_action_rejected": {
+      const name = String(event.details?.via ?? "-");
+      const target = String(event.details?.target ?? "-");
+      return {
+        labelKey: "audit.aiActionRejected",
+        tone: "neutral",
+        reason: { text: name, tone: "neutral" },
+        sentence: t("audit.aiActionRejectedDetail", { name, target }),
+        warn: false,
+      };
+    }
     case "company_switched":
       return {
         labelKey: "audit.companySwitched",

@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.ai_tools.requests import approve, reject, request_state
 from app.ai_tools.tokens import (
     EXPIRY_DAYS,
     MAX_TOKENS,
@@ -24,7 +25,7 @@ from app.api.deps import require_admin
 from app.auth.audit import record_admin_event
 from app.config import settings
 from app.db import get_db
-from app.models import AiToolToken, AuditEventType, User
+from app.models import AiToolRequest, AiToolToken, AuditEventType, User
 
 router = APIRouter(prefix="/ai-tools", tags=["ai-tools"])
 
@@ -194,3 +195,107 @@ async def revoke_ai_tool(
     )
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- requests an AI tool made that wait for an admin ----------
+
+
+class AiToolRequestOut(BaseModel):
+    id: UUID
+    action: str
+    tool_name: str
+    requested_by: str | None
+    target_email: str
+    target_name: str | None
+    state: str
+    created_at: datetime
+    expires_at: datetime
+    decided_at: datetime | None
+    decided_by: str | None
+
+
+def _request_out(row: AiToolRequest) -> AiToolRequestOut:
+    return AiToolRequestOut(
+        id=row.id,
+        action=row.action,
+        tool_name=row.token_name,
+        requested_by=row.requested_by.email if row.requested_by else None,
+        target_email=row.target.email if row.target else "",
+        target_name=row.target.display_name if row.target else None,
+        state=request_state(row),
+        created_at=row.created_at,
+        expires_at=row.expires_at,
+        decided_at=row.decided_at,
+        decided_by=row.decided_by.email if row.decided_by else None,
+    )
+
+
+async def _load_request(db: AsyncSession, admin: User, request_id: UUID) -> AiToolRequest:
+    row = await db.scalar(
+        select(AiToolRequest)
+        .where(AiToolRequest.id == request_id, AiToolRequest.tenant_id == admin.tenant_id)
+        .options(
+            selectinload(AiToolRequest.target),
+            selectinload(AiToolRequest.requested_by),
+            selectinload(AiToolRequest.decided_by),
+        )
+        .with_for_update()
+    )
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="request_not_found")
+    return row
+
+
+@router.get("/requests", response_model=list[AiToolRequestOut])
+async def list_requests(
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> list[AiToolRequestOut]:
+    """Pending requests first, then the last few decided or expired ones."""
+    rows = (
+        await db.scalars(
+            select(AiToolRequest)
+            .where(AiToolRequest.tenant_id == admin.tenant_id)
+            .options(
+                selectinload(AiToolRequest.target),
+                selectinload(AiToolRequest.requested_by),
+                selectinload(AiToolRequest.decided_by),
+            )
+            .order_by(AiToolRequest.created_at.desc())
+            .limit(30)
+        )
+    ).all()
+    out = [_request_out(row) for row in rows]
+    pending = [row for row in out if row.state == "pending"]
+    done = [row for row in out if row.state != "pending"][:10]
+    return pending + done
+
+
+@router.post("/requests/{request_id}/approve", response_model=AiToolRequestOut)
+async def approve_request(
+    request_id: UUID,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> AiToolRequestOut:
+    row = await _load_request(db, admin, request_id)
+    await approve(db, row=row, admin=admin, request=request)
+    row.decided_by = admin
+    out = _request_out(row)
+    await db.commit()
+    return out
+
+
+@router.post("/requests/{request_id}/reject", response_model=AiToolRequestOut)
+async def reject_request(
+    request_id: UUID,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> AiToolRequestOut:
+    row = await _load_request(db, admin, request_id)
+    await reject(db, row=row, admin=admin, request=request)
+    row.decided_by = admin
+    out = _request_out(row)
+    await db.commit()
+    return out

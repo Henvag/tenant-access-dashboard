@@ -98,6 +98,8 @@ export type AuditEventType =
   | "ai_tool_created"
   | "ai_tool_revoked"
   | "ai_tool_used"
+  | "ai_action_requested"
+  | "ai_action_rejected"
   | "app_login"
   | "app_login_denied";
 
@@ -597,6 +599,28 @@ export function createAiTool(input: {
 
 export function revokeAiTool(id: string): Promise<void> {
   return request<void>(`/ai-tools/${id}`, { method: "DELETE" });
+}
+
+export type AiToolRequest = {
+  id: string;
+  action: "deactivate_user";
+  tool_name: string;
+  requested_by: string | null;
+  target_email: string;
+  target_name: string | null;
+  state: "pending" | "approved" | "rejected" | "expired";
+  created_at: string;
+  expires_at: string;
+  decided_at: string | null;
+  decided_by: string | null;
+};
+
+export function listAiToolRequests(): Promise<AiToolRequest[]> {
+  return request<AiToolRequest[]>("/ai-tools/requests");
+}
+
+export function decideAiToolRequest(id: string, decision: "approve" | "reject"): Promise<AiToolRequest> {
+  return request<AiToolRequest>(`/ai-tools/requests/${id}/${decision}`, { method: "POST" });
 }
 
 export type AskStatus = {

@@ -1,4 +1,4 @@
-from app.models.ai_tool import AiToolToken, McpAuthCode, McpClient
+from app.models.ai_tool import AiToolRequest, AiToolToken, McpAuthCode, McpClient
 from app.models.audit import AuditEvent, AuditEventType
 from app.models.domain import TenantDomain
 from app.models.oauth import (
@@ -20,6 +20,7 @@ from app.models.webhook import WebhookDelivery, WebhookEndpoint, WebhookOutbox
 
 __all__ = [
     "AccessPolicy",
+    "AiToolRequest",
     "AiToolToken",
     "AppAccount",
     "AppGrant",

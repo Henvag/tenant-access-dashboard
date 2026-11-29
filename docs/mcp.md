@@ -7,7 +7,7 @@ Tenant Access has an MCP server at `https://tenantaccess.me/mcp`. An admin can c
 An admin makes a token under **AI tools** in the dashboard. Each token has:
 
 - a name, such as "Claude Code on my laptop"
-- access: **read only** (people, apps, audit log) or **read and write** (can also deactivate people)
+- access: **read only** (people, apps, audit log) or **read and write** (can also ask to deactivate people; an admin approves it in the dashboard)
 - an expiry of 30, 90 or 365 days
 
 The token acts as the admin who made it, in that company only. It stops working when it expires, when any admin revokes it, or when its owner is deactivated (their tokens are revoked as part of offboarding) or stops being an admin. Only a SHA-256 hash is stored. A company can have up to 10 active tokens.
@@ -21,7 +21,7 @@ A token looks like `ta_<tenant id>_<secret>`. The tenant part is not secret: the
 | `list_people` | read | Email, name, role, active or deactivated, last sign-in. Optional `search` and `status`. |
 | `list_apps` | read | Apps that sign in through Tenant Access, who may open them, on or off. |
 | `read_audit_log` | read | Recent audit events within the plan's retention. Optional `limit`, `since`, `event_type`, `email`. |
-| `deactivate_user` | read and write | Same as switching a person off in People: blocks sign-in, ends app sessions where supported, deactivates connected app accounts, revokes their AI tool tokens. |
+| `deactivate_user` | read and write | Asks to deactivate a person. Nothing happens until an admin approves it under **AI tools** in the dashboard (requests run out after 24 hours). Once approved it is the same as switching a person off in People: blocks sign-in, ends app sessions where supported, deactivates connected app accounts, revokes their AI tool tokens. Calling it again for the same person returns the open request. |
 
 Times are Norwegian time (Europe/Oslo), as ISO 8601 with the offset.
 
@@ -29,7 +29,14 @@ Times are Norwegian time (Europe/Oslo), as ISO 8601 with the offset.
 
 - `ai_tool_created` and `ai_tool_revoked` when a token is made or revoked.
 - `ai_tool_used` for each read tool call, with the tool and token name.
-- `deactivate_user` writes the normal `user_disabled` event, with the token name under `via`.
+- `deactivate_user` writes `ai_action_requested`. Approving writes the normal `user_disabled` event, by the approving admin, with the token name under `via`. Rejecting writes `ai_action_rejected`.
+
+## Safety
+
+- The model never holds a credential and never names the company: the token or OAuth sign-in in the header decides who and where, and every query is scoped to that company in code and by row-level security.
+- Risky actions wait for a person. `deactivate_user` only makes a request; an admin approves it in the dashboard, with that admin's own rules (only the owner can approve switching off another admin).
+- Tool output is cleaned before the model sees it (`app/mcp/safe.py`): names, emails and audit details can carry text written to steer an AI, so control and invisible characters are removed, line breaks become spaces, strings are cut at 320 characters, and nested details keep only plain keys. Failed sign-ins are marked `email_verified: false`.
+- Tool arguments are not logged. The audit log keeps the tool name and the token name.
 
 ## Connect
 
