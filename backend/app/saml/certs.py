@@ -1,11 +1,13 @@
-"""The key pair and self-signed certificate we sign SAML responses with.
+"""The key pair and self-signed certificate a company's SAML responses are signed with.
 
-One global certificate, stored in Postgres (Render disks are ephemeral) and
-cached in-process. Admins paste it into each app once, so it lives ten years
-and does not rotate with the OpenID Connect keys in app/oauth/keys.py.
+One per company, made on first use, stored in Postgres (Render disks are
+ephemeral) and cached in-process. A shared certificate would let an app that
+checks only the signature accept a response signed for another company. Admins
+paste it into each app once, so it lives ten years and does not rotate with the
+OpenID Connect keys in app/oauth/keys.py.
 
-Load it before scoping the transaction to a tenant: creating it on first use
-commits, and a commit ends the transaction-local RLS setting.
+Creating it commits, which ends the transaction-local RLS setting, so this scopes
+the transaction to the company again before returning.
 """
 
 from __future__ import annotations
@@ -17,9 +19,13 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
+from uuid import UUID, uuid4
+
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.rls import set_tenant_rls
 from app.models import SamlCertificate
 
 _VALIDITY = timedelta(days=3650)
@@ -37,7 +43,7 @@ class SigningCert:
         return "".join(line for line in lines if not line.startswith("-----"))
 
 
-_cached: SigningCert | None = None
+_cached: dict[UUID, SigningCert] = {}
 
 
 def _generate() -> SamlCertificate:
@@ -64,25 +70,43 @@ def _generate() -> SamlCertificate:
     )
 
 
-async def signing_cert(db: AsyncSession) -> SigningCert:
-    global _cached
-    if _cached is not None:
-        return _cached
-    row = await db.scalar(
-        select(SamlCertificate)
-        .where(SamlCertificate.retired_at.is_(None))
-        .order_by(SamlCertificate.created_at.desc())
-        .limit(1)
+async def _active(db: AsyncSession, tenant_id: UUID) -> SamlCertificate | None:
+    return await db.scalar(
+        select(SamlCertificate).where(
+            SamlCertificate.tenant_id == tenant_id, SamlCertificate.retired_at.is_(None)
+        )
     )
+
+
+async def signing_cert(db: AsyncSession, tenant_id: UUID) -> SigningCert:
+    cached = _cached.get(tenant_id)
+    if cached is not None:
+        return cached
+    row = await _active(db, tenant_id)
     if row is None:
-        row = _generate()
-        db.add(row)
+        fresh = _generate()
+        # Two first requests at once: the unique index keeps one, both read it back.
+        await db.execute(
+            pg_insert(SamlCertificate)
+            .values(
+                id=uuid4(),
+                tenant_id=tenant_id,
+                private_pem=fresh.private_pem,
+                certificate_pem=fresh.certificate_pem,
+            )
+            .on_conflict_do_nothing(
+                index_elements=["tenant_id"], index_where=SamlCertificate.retired_at.is_(None)
+            )
+        )
         await db.commit()
-    _cached = SigningCert(private_pem=row.private_pem, certificate_pem=row.certificate_pem)
-    return _cached
+        await set_tenant_rls(db, tenant_id)
+        row = await _active(db, tenant_id)
+        assert row is not None
+    signing = SigningCert(private_pem=row.private_pem, certificate_pem=row.certificate_pem)
+    _cached[tenant_id] = signing
+    return signing
 
 
 def reset_cache() -> None:
     """Test hook."""
-    global _cached
-    _cached = None
+    _cached.clear()

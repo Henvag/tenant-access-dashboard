@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from app.safe_http import PublicOnlyTransport
 from app.webhooks.service import WebhookUrlError, assert_public_host, validate_url_shape
 
 logger = logging.getLogger("app.connectors")
@@ -95,7 +96,8 @@ async def _client(conn: Connector) -> httpx.AsyncClient:
         headers=_headers(conn),
         timeout=_TIMEOUT,
         follow_redirects=False,
-        transport=_transport,
+        # Pinned to the public address it resolves (see app/safe_http.py).
+        transport=_transport or PublicOnlyTransport(),
     )
 
 

@@ -208,3 +208,15 @@ def test_retention_cutoff_follows_plan() -> None:
 
     assert retention_cutoff(Fake(TenantPlan.free), now=moment) == datetime(2026, 9, 9, tzinfo=UTC)
     assert retention_cutoff(Fake(TenantPlan.team), now=moment) == datetime(2026, 6, 25, tzinfo=UTC)
+
+
+def test_plan_follows_the_price_being_paid(monkeypatch) -> None:
+    from app.billing import stripe_service
+
+    monkeypatch.setattr(settings, "stripe_price_team_monthly", "price_team")
+    monkeypatch.setattr(settings, "stripe_price_business_monthly", "price_biz")
+    sub = {"metadata": {"plan": "business"}, "items": {"data": [{"price": {"id": "price_team"}}]}}
+    # Switched down to Team in Stripe: the old "business" metadata must not win.
+    assert stripe_service.plan_from_subscription_items(sub) == "team"
+    assert stripe_service.plan_from_subscription_items({"items": {"data": []}}) is None
+    assert stripe_service.plan_from_subscription_items({"items": {"data": [{"price": {"id": "other"}}]}}) is None

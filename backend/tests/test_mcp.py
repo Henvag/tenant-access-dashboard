@@ -510,12 +510,18 @@ async def test_company_can_turn_approval_off(app_session_factory, client: AsyncC
         )
     ).status_code == 401
 
+    # Only the owner may turn the check off.
+    assert (
+        await client.put(
+            "/ai-tools/approval", json={"approval_required": False}, cookies=_cookie(admin)
+        )
+    ).status_code == 403
     off = await client.put(
-        "/ai-tools/approval", json={"approval_required": False}, cookies=_cookie(admin)
+        "/ai-tools/approval", json={"approval_required": False}, cookies=_cookie(owner)
     )
     assert off.status_code == 200 and off.json() == {"approval_required": False}
     changed = await _events(app_session_factory, tenant, AuditEventType.ai_approval_changed)
-    assert changed[0].email == admin.email and changed[0].details == {"approval_required": False}
+    assert changed[0].email == owner.email and changed[0].details == {"approval_required": False}
 
     done = (await _tool(client, token, "deactivate_user", {"email": anna.email}))["result"]
     assert done["isError"] is False
@@ -529,8 +535,9 @@ async def test_company_can_turn_approval_off(app_session_factory, client: AsyncC
     owner_try = (await _tool(client, token, "deactivate_user", {"email": owner.email}))["result"]
     assert owner_try["isError"] is True
 
+    # Any admin may switch it back on.
     back = await client.put(
-        "/ai-tools/approval", json={"approval_required": True}, cookies=_cookie(owner)
+        "/ai-tools/approval", json={"approval_required": True}, cookies=_cookie(admin)
     )
     assert back.json() == {"approval_required": True}
 

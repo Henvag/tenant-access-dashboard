@@ -79,6 +79,9 @@ export default function ChatBubble({ role, content }: Props) {
               </a>
             );
           },
+          // Never load images from an answer: the model reads names and audit details
+          // that anyone can write, and an image address could carry that data away.
+          img: ({ alt }) => (alt ? <span>{alt}</span> : null),
           h1: ({ children }) => <p className="md-heading">{children}</p>,
           h2: ({ children }) => <p className="md-heading">{children}</p>,
           h3: ({ children }) => <p className="md-heading">{children}</p>,

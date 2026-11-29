@@ -178,6 +178,10 @@ async def set_approval(
     tenant = await db.get(Tenant, admin.tenant_id)
     if tenant is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="company_not_found")
+    # Removing the human check is the owner's call, like the sign-in policy. Any admin
+    # may switch it back on.
+    if not body.approval_required and tenant.owner_user_id != admin.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="owner_required")
     if tenant.ai_approval_required != body.approval_required:
         tenant.ai_approval_required = body.approval_required
         await record_admin_event(

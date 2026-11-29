@@ -180,8 +180,16 @@ async def stripe_webhook(request: Request, db: AsyncSession = Depends(get_db)) -
     etype = event["type"]
     data = event["data"]["object"]
 
-    if etype == "checkout.session.completed":
+    if etype in {"checkout.session.completed", "checkout.session.async_payment_succeeded"}:
         meta = data.get("metadata") or {}
+        # A one-time (Vipps) checkout can complete before the money has arrived;
+        # Stripe then sends async_payment_succeeded once it has.
+        unpaid = data.get("mode") == "payment" and data.get("payment_status") not in {
+            "paid",
+            "no_payment_required",
+        }
+        if unpaid:
+            meta = {}
         tenant_id = stripe_service.tenant_id_from_metadata(meta)
         plan_raw = meta.get("plan")
         billing = meta.get("billing")
@@ -228,7 +236,9 @@ async def stripe_webhook(request: Request, db: AsyncSession = Depends(get_db)) -
             }:
                 stripe_service.downgrade_to_free(tenant)
             elif status_value in {"active", "trialing"}:
-                plan_raw = meta.get("plan") or (
+                # What is actually being paid for wins over the metadata we wrote at
+                # checkout: a plan change in Stripe (portal, dashboard) keeps old metadata.
+                plan_raw = stripe_service.plan_from_subscription_items(sub) or meta.get("plan") or (
                     PlanId.team.value if tenant.plan == TenantPlan.team else tenant.plan.value
                 )
                 if plan_raw in {PlanId.team.value, PlanId.business.value}:

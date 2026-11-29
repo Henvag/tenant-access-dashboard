@@ -35,6 +35,7 @@ from app.api.saml import router as saml_router
 from app.api.users import router as users_router
 from app.api.webhooks import router as webhooks_router
 from app.auth.oidc import create_oauth
+from app.body_limit import BodyLimitMiddleware
 from app.config import STATIC_DIR, settings
 from app.db import SessionLocal, engine
 from app.demo import enforce_demo_read_only
@@ -74,6 +75,10 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Tenant Access Dashboard",
     lifespan=lifespan,
+    # The interactive API docs list every route and its parameters; not needed in production.
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
     # Applies to every route: a demo session can read but never write.
     dependencies=[Depends(enforce_demo_read_only)],
 )
@@ -92,8 +97,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.add_middleware(SecurityHeadersMiddleware)
-# Outermost: assign/echo X-Request-ID and emit structured access logs.
+# Assign/echo X-Request-ID and emit structured access logs.
 app.add_middleware(RequestIdMiddleware)
+# Outermost, so an oversized body is refused before any other layer reads it.
+app.add_middleware(BodyLimitMiddleware)
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(audit_router)

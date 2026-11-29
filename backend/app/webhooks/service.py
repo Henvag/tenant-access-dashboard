@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.secrets import decrypt_secret
 from app.demo import is_demo_tenant
+from app.safe_http import BlockedAddress, public_client
 from app.models import AuditEvent, AuditEventType, WebhookDelivery, WebhookEndpoint, WebhookOutbox
 from app.webhooks.signing import sign
 
@@ -157,7 +158,9 @@ async def enqueue_for_event(session: AsyncSession, event: AuditEvent) -> int:
 
 
 async def _post(url: str, headers: dict[str, str], body: bytes) -> httpx.Response:
-    async with httpx.AsyncClient(timeout=SEND_TIMEOUT_SECONDS, follow_redirects=False) as client:
+    # Connects only to the public address it checked, so a name that changes its
+    # answer between the check above and the send can't reach an internal service.
+    async with public_client(timeout=SEND_TIMEOUT_SECONDS) as client:
         return await client.post(url, content=body, headers=headers)
 
 
@@ -194,6 +197,8 @@ async def send_delivery(
         delivery.last_error = str(exc)
     except ValueError as exc:  # secret unreadable
         delivery.last_error = str(exc)[:255]
+    except BlockedAddress:
+        delivery.last_error = "webhook_url_private"
     except httpx.TimeoutException:
         delivery.last_error = "timeout"
     except httpx.HTTPError as exc:
