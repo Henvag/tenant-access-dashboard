@@ -161,6 +161,10 @@ PAGES = {
     "databehandleravtale": "databehandleravtale/index.html",
     "terms": "terms/index.html",
     "vilkar": "vilkar/index.html",
+    # Norwegian guides (frontend/src/guides.ts).
+    "no/guider": "no/guider/index.html",
+    "no/guider/stenge-tilgang-ansatt-slutter": "no/guider/stenge-tilgang-ansatt-slutter/index.html",
+    "no/guider/grafana-innlogging-microsoft-365": "no/guider/grafana-innlogging-microsoft-365/index.html",
 }
 
 
