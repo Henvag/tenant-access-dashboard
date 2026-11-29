@@ -29,6 +29,7 @@ import LanguageToggle from "./LanguageToggle";
 import ProductFilm from "./ProductFilm";
 import SeparationFigure from "./SeparationFigure";
 import SignupForm from "./SignupForm";
+import claudeMark from "./assets/claude.svg";
 
 type Tab = "signin" | "register";
 
@@ -306,6 +307,7 @@ export default function Landing({
             </ul>
             <p className="ai-example-head">{t("landing.ai.inClaude")}</p>
             <a className="btn btn-secondary ai-directory" href={CLAUDE_LISTING}>
+              <img src={claudeMark} alt="" width={16} height={16} />
               {t("landing.ai.directory")}
             </a>
             <p className="ai-example-head">{t("landing.ai.connect")}</p>
