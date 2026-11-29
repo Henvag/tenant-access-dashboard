@@ -2,7 +2,7 @@
 
 I wanted a small, finished project that shows how I think about multi-tenant SaaS: identity, isolation, and shipping it as one portable image.
 
-**Idea:** a company registers. People sign in with Google or Microsoft. An admin can see who has access, and cannot see another company's people, even if the app code forgets a filter. The dashboard is also an **OpenID Connect provider**: register Grafana (or any OIDC app) under **Apps**, decide who may use it, and your team signs in to it with the same account. Every sign-in and denial lands in the audit log.
+**Idea:** a company registers. People sign in with Google or Microsoft. An admin can see who has access, and cannot see another company's people, even if the app code forgets a filter. The dashboard is also an **OpenID Connect provider** and a **SAML identity provider**: register Grafana (or any OIDC app) or a cloud app like Slack (SAML) under **Apps**, decide who may use it, and your team signs in to it with the same account. For Slack it can also create and deactivate people's accounts (SCIM). Every sign-in and denial lands in the audit log.
 
 **Who it is for:** small Norwegian companies (5 to 50 people) that run their own tools, such as Grafana, Outline and Gitea, and the IT consultancies that look after them. Prices are per company in NOK, and the UI is in English and Norwegian. What is stored and where it is hosted is on the [privacy page](https://tenantaccess.me/privacy).
 
@@ -53,7 +53,7 @@ Screenshots are from the read-only demo company.
 1. Open the dashboard, choose **Register company**, name it, and sign in with **Google** or **Microsoft**. The company is created for your verified email domain and you become its owner. A Gmail or Outlook address gets a private workspace instead, since nobody owns those domains.
 2. Colleagues on the same domain just sign in and join as members.
 3. **Overview** is stats and recent activity. **People** is the directory: the company **owner** (first signer) can promote, demote, and disable access; promoted admins can disable members. **Audit** lists sign-ins, failures, and access changes.
-4. **Apps** (admin): register an OIDC app, pick who can use it (everyone / admins / assigned), copy the client id and secret. Everyone gets a **Your apps** launcher on Overview.
+4. **Apps** (admin): register an OIDC or SAML app, pick who can use it (everyone / admins / assigned), and copy the client id and secret (OIDC) or the sign-in URL and certificate (SAML). For Slack, paste a SCIM token too, so accounts are created when you grant access and deactivated when you switch someone off. Everyone gets a **Your apps** launcher on Overview.
 5. Open Grafana or Outline and choose **Sign in with Tenant Access**. Grafana maps roles (Admin / Editor / Viewer). Outline is the wiki. Try a user who is not assigned; the denial shows up in **Audit**.
 6. Register a second company with an account on another domain and sign in there. You should only see that tenant, including its apps.
 7. **Billing** (owner): Free, Team, and Business, with seat and app limits. Card checkout goes through Stripe.

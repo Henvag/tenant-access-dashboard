@@ -889,6 +889,19 @@ html:has(.landing) {
   font-weight: 500;
 }
 
+/* The "any app" cell fills a row it would otherwise leave half empty. */
+@media (min-width: 720px) {
+  .app-grid li:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 719px) {
+  .app-grid li:last-child:nth-child(2n + 1) {
+    grid-column: 1 / -1;
+  }
+}
+
 .app-accounts {
   margin-top: 1rem;
   color: var(--ink-2);

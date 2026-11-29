@@ -52,7 +52,7 @@ const SECTIONS = [
 
 type SectionId = (typeof SECTIONS)[number]["id"];
 
-const APPS = ["Grafana", "Gitea", "Outline", "BookStack", "Portainer"];
+const APPS = ["Grafana", "Gitea", "Outline", "BookStack", "Portainer", "Slack"];
 
 const FAQ = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
