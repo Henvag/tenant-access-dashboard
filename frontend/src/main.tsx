@@ -5,6 +5,7 @@ import { detectLang, LanguageProvider } from "./i18n";
 import DpaPage from "./DpaPage";
 import NotFoundPage from "./NotFoundPage";
 import PrivacyPage from "./PrivacyPage";
+import TermsPage from "./TermsPage";
 import { matchPage } from "./routes";
 // Fonts are bundled and served from our own origin, so no visitor IP goes to Google Fonts.
 import "@fontsource/schibsted-grotesk/latin-400.css";
@@ -21,6 +22,8 @@ const page = match ? (
     <PrivacyPage />
   ) : match.page === "dpa" ? (
     <DpaPage />
+  ) : match.page === "terms" ? (
+    <TermsPage />
   ) : (
     <App />
   )

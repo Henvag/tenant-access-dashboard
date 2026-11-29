@@ -17,7 +17,7 @@ const en = {
   "landing.lede":
     "Your team signs in with Google or Microsoft. You decide who may open Grafana, Outline, Gitea and the other tools your company hosts, and see who was refused. Made for small companies, in English and Norwegian.",
   "feature.apps.body":
-    "Grafana, Outline, Gitea, BookStack and Portainer have ready-made setups. Any other tool that supports OpenID Connect works too.",
+    "Grafana, Outline, Gitea, BookStack and Portainer have ready-made setups. Slack signs in with SAML, and on Slack's Business+ plan Tenant Access also creates and removes people's Slack accounts. Any other tool with OpenID Connect or SAML works too.",
   "landing.pricingTitle": "Priced per company",
   "landing.pricingLede": "One price for the whole company, not per person. Prices in Norwegian kroner.",
   "landing.pricingPeriod": "Billing period",
@@ -39,6 +39,7 @@ const en = {
   "landing.plan.business.for": "For bigger teams that want a year of audit history.",
   "landing.privacy": "Privacy and hosting",
   "landing.dpa": "Data processing agreement",
+  "landing.terms": "Terms of service",
   "landing.navLabel": "Sections",
   "landing.nav.how": "How it works",
   "landing.nav.apps": "Apps",
@@ -60,7 +61,7 @@ const en = {
   "how.step3.title": "Choose who opens what",
   "how.step3.body": "Pick Everyone, Assigned people or Admins only for each app. Switch a person off and every app refuses their next sign-in.",
   "landing.apps.title": "Works with the tools you run",
-  "landing.apps.other": "Any OpenID Connect app",
+  "landing.apps.other": "Any OpenID Connect or SAML app",
   "landing.apps.accounts": "People sign in with their Google or Microsoft work accounts.",
   "security.title": "Built to keep companies apart",
   "security.lede": "How sign-in, separation and logging work, and where it all runs.",
@@ -83,7 +84,7 @@ const en = {
   "faq.a1": "Keep them. Your people still sign in with those accounts. Tenant Access sits between them and your self-hosted tools, so you choose who may open each tool and can switch someone off in one place.",
   "faq.q2": "Which apps work with it?",
   "faq.q3": "What happens when someone leaves?",
-  "faq.a3": "Switch them off under People. Their next sign-in to any connected app is refused and shows in the audit log. An app they already have open keeps its own session until it runs out.",
+  "faq.a3": "Switch them off under People. Their next sign-in to any connected app is refused and shows in the audit log. Where an app allows it, Tenant Access also signs them out there or switches off their account: Grafana, Outline, Gitea and Slack.",
   "faq.q4": "Where is our data stored?",
   "faq.a4": "On Render and Neon in Oregon, USA. The privacy page lists what is stored and why.",
   "faq.q5": "What does it cost?",
@@ -859,7 +860,7 @@ const no: Record<TKey, string> = {
   "landing.lede":
     "Teamet logger inn med Google eller Microsoft. Du bestemmer hvem som kan åpne Grafana, Outline, Gitea og de andre verktøyene selskapet drifter, og ser hvem som ble avvist. Laget for små selskaper, på norsk og engelsk.",
   "feature.apps.body":
-    "Grafana, Outline, Gitea, BookStack og Portainer har ferdige oppsett. Alle andre verktøy som støtter OpenID Connect fungerer også.",
+    "Grafana, Outline, Gitea, BookStack og Portainer har ferdige oppsett. Slack logger inn med SAML, og på Slack sin Business+-plan oppretter og fjerner Tenant Access også Slack-kontoene til folk. Alle andre verktøy med OpenID Connect eller SAML fungerer også.",
   "landing.pricingTitle": "Pris per selskap",
   "landing.pricingLede": "En pris for hele selskapet, ikke per person. Priser i norske kroner.",
   "landing.pricingPeriod": "Betalingsperiode",
@@ -881,6 +882,7 @@ const no: Record<TKey, string> = {
   "landing.plan.business.for": "For større team som vil ha et års revisjonslogg.",
   "landing.privacy": "Personvern og drift",
   "landing.dpa": "Databehandleravtale",
+  "landing.terms": "Vilkår for bruk",
   "landing.navLabel": "Seksjoner",
   "landing.nav.how": "Slik virker det",
   "landing.nav.apps": "Apper",
@@ -902,7 +904,7 @@ const no: Record<TKey, string> = {
   "how.step3.title": "Velg hvem som åpner hva",
   "how.step3.body": "Velg Alle, Tildelte personer eller Kun administratorer for hver app. Slå av en person, så avviser alle appene neste innlogging.",
   "landing.apps.title": "Fungerer med verktøyene dere drifter",
-  "landing.apps.other": "Alle apper med OpenID Connect",
+  "landing.apps.other": "Alle apper med OpenID Connect eller SAML",
   "landing.apps.accounts": "Folk logger inn med jobbkontoene sine fra Google eller Microsoft.",
   "security.title": "Bygget for å holde selskaper adskilt",
   "security.lede": "Slik fungerer innlogging, adskillelse og logging, og her kjører det.",
@@ -925,7 +927,7 @@ const no: Record<TKey, string> = {
   "faq.a1": "Behold dem. Folk logger fortsatt inn med de kontoene. Tenant Access ligger mellom dem og verktøyene dere drifter selv, så dere velger hvem som kan åpne hvert verktøy og kan slå av en person på ett sted.",
   "faq.q2": "Hvilke apper fungerer?",
   "faq.q3": "Hva skjer når noen slutter?",
-  "faq.a3": "Slå dem av under Personer. Neste innlogging i en tilkoblet app blir avvist og vises i revisjonsloggen. En app de allerede har åpen, beholder sin egen økt til den går ut.",
+  "faq.a3": "Slå dem av under Personer. Neste innlogging i en tilkoblet app blir avvist og vises i revisjonsloggen. Der appen tillater det, logger Tenant Access dem også ut der eller slår av kontoen: Grafana, Outline, Gitea og Slack.",
   "faq.q4": "Hvor lagres dataene våre?",
   "faq.a4": "Hos Render og Neon i Oregon i USA. Personvernsiden viser hva som lagres, og hvorfor.",
   "faq.q5": "Hva koster det?",
@@ -1708,6 +1710,7 @@ export function pageTitle(page: PageId | "notFound", lang: Lang): string {
   if (page === "notFound") return `${translate(lang, "notFound.title")} · Tenant Access`;
   if (page === "privacy") return `${translate(lang, "landing.privacy")} · Tenant Access`;
   if (page === "dpa") return lang === "no" ? "Databehandleravtale · Tenant Access" : "Data processing agreement · Tenant Access";
+  if (page === "terms") return lang === "no" ? "Vilkår for bruk · Tenant Access" : "Terms of service · Tenant Access";
   return translate(lang, "app.title");
 }
 
