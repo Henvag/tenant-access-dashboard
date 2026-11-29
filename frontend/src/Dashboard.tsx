@@ -63,6 +63,7 @@ import WebhooksPanel from "./WebhooksPanel";
 
 /** Audit rows loaded for Overview: recent activity and the 7-day bars. The API allows 200. */
 const AUDIT_LOAD = 200;
+const AUDIT_POLL_MS = 30_000;
 
 type View = "overview" | "ask" | "people" | "apps" | "ai-tools" | "organization" | "audit" | "billing";
 type RoleFilter = "all" | "admin" | "user";
@@ -153,6 +154,27 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
   useEffect(() => {
     void refresh();
   }, []);
+
+  // The audit log is not pushed live: reload it quietly every 30 seconds while the
+  // Audit page is open and the browser tab is visible, and when the tab comes back.
+  function reloadAudit() {
+    if (!isAdmin) return;
+    void listAuditEvents(AUDIT_LOAD).then(setEvents).catch(() => undefined);
+  }
+  useEffect(() => {
+    if (view !== "audit" || !isAdmin) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") reloadAudit();
+    }, AUDIT_POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reloadAudit();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [view, isAdmin]);
 
   // Partner mode: companies this sign-in belongs to. One means no switcher.
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -661,7 +683,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
                   })}
                 </p>
               </div>
-              <AuditExportButton />
+              <AuditExportButton onCheck={reloadAudit} />
             </div>
             {pendingAudit ? (
               <TableSkeleton rows={5} />
@@ -751,7 +773,7 @@ function InviteLinkControls({ domain }: { domain: string }) {
   );
 }
 
-function AuditExportButton() {
+function AuditExportButton({ onCheck }: { onCheck: () => void }) {
   const { lang, t } = useLang();
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -768,6 +790,7 @@ function AuditExportButton() {
           onClick={() => {
             setChecking(true);
             setError(null);
+            onCheck();
             void verifyAuditChain()
               .then(setCheck)
               .catch((err) => setError(err instanceof Error ? err.message : "error"))
