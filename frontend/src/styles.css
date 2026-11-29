@@ -895,6 +895,109 @@ html:has(.landing) {
   font-size: 0.875rem;
 }
 
+/* AI section: four points beside a card of example questions and the connector URL. */
+.ai-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 3rem;
+  align-items: start;
+}
+
+.ai-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 2rem;
+}
+
+.ai-points li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.ai-points strong {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.ai-points p {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.ai-example {
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.ai-example-head {
+  margin: 0 0 0.625rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.ai-prompts {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.ai-prompts li {
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px 12px 12px 4px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.ai-url {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.ai-url code {
+  white-space: nowrap;
+  font-size: 0.875rem;
+}
+
+.ai-docs {
+  display: inline-block;
+  color: var(--accent-strong);
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+@media (max-width: 899px) {
+  .ai-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+}
+
+@media (max-width: 599px) {
+  .ai-points {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* The page's one dark field. Only night tokens inside. */
 .landing-night {
   margin-top: clamp(4rem, 8vw, 6rem);

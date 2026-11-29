@@ -8,6 +8,8 @@ I wanted a small, finished project that shows how I think about multi-tenant Saa
 
 [![CI](https://github.com/Henvag/tenant-access-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/Henvag/tenant-access-dashboard/actions/workflows/ci.yml)
 
+**Use it from Claude:** Tenant Access is also a remote MCP server at `https://tenantaccess.me/mcp`. An admin adds it as a connector in Claude (or Codex, or another MCP client), signs in with OAuth, and asks about people, apps and the audit log, or deactivates someone who left. See [Connect an AI assistant (MCP)](#connect-an-ai-assistant-mcp).
+
 **Try it in a minute:** open https://tenantaccess.me and watch the 25-second product film, or press **Explore the live demo** to land in a sample company (Nordlys Analytics) as its owner. No account needed, and the demo is read-only.
 
 | | URL | Role |
@@ -153,6 +155,24 @@ Slack ──AuthnRequest (POST or redirect)──▶ /saml/{client_id}/sso   (sa
 - **Tested against a real SAML service-provider library** (python3-saml on xmlsec), standing in for Slack. Not yet tried against a paid Slack workspace.
 
 Together with SCIM-style account provisioning for Slack, that covers both halves for cloud apps: who can sign in, and whose account exists.
+
+## Connect an AI assistant (MCP)
+
+The dashboard serves a remote [Model Context Protocol](https://modelcontextprotocol.io) server at `POST /mcp` (Streamable HTTP, stateless JSON-RPC, written by hand without an SDK).
+
+| Tool | Access | What it does |
+| --- | --- | --- |
+| `list_people` | read | People in the company, their role, status and last sign-in |
+| `list_apps` | read | Connected apps and who may open each one |
+| `read_audit_log` | read | Recent audit events, filtered by time or type |
+| `deactivate_user` | write | Deactivates a person everywhere, same as the dashboard button |
+
+- **Sign-in:** OAuth (authorization code with PKCE) and dynamic client registration (RFC 7591), discovered via RFC 9728 and RFC 8414 metadata. Only admins can approve the consent page, and they pick read-only or read and write. Access tokens last an hour, refresh tokens rotate.
+- **Tokens instead:** admins can also make a scoped token under **AI tools** for clients without OAuth, such as Claude Code or Codex in a terminal.
+- **Isolation:** every token carries its company, so the same row-level security applies as in the dashboard. A tool call can never reach another company.
+- **Audit:** connecting, revoking and every tool call land in the audit log.
+
+Setup for Claude, Claude Code and Codex: [docs/mcp.md](docs/mcp.md).
 
 ## Domains, webhooks and export
 
