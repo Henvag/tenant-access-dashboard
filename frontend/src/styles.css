@@ -4756,3 +4756,10 @@ a.tile:active {
   margin: 0 0 4px;
   font-size: 15px;
 }
+
+.ai-tool-limit {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

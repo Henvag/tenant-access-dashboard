@@ -36,6 +36,7 @@ Times are Norwegian time (Europe/Oslo), as ISO 8601 with the offset.
 - The model never holds a credential and never names the company: the token or OAuth sign-in in the header decides who and where, and every query is scoped to that company in code and by row-level security.
 - Risky actions wait for a person. `deactivate_user` only makes a request; an admin approves it in the dashboard, with that admin's own rules (only the owner can approve switching off another admin).
 - Tool output is cleaned before the model sees it (`app/mcp/safe.py`): names, emails and audit details can carry text written to steer an AI, so control and invisible characters are removed, line breaks become spaces, strings are cut at 320 characters, and nested details keep only plain keys. Failed sign-ins are marked `email_verified: false`.
+- Each token or signed-in connection can be limited to some tools (**Tools** on its row under AI tools, or "Only allow some tools" when making a token). A tool it may not use is hidden from `tools/list` and refused if called. Changes write `ai_tool_changed`. Reconnecting a signed-in tool starts it with all tools again.
 - Tool arguments are not logged. The audit log keeps the tool name and the token name.
 
 ## Connect

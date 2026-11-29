@@ -343,6 +343,16 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         warn: false,
       };
     }
+    case "ai_tool_changed": {
+      const name = String(event.details?.name ?? "-");
+      return {
+        labelKey: "audit.aiToolChanged",
+        tone: "accent",
+        reason: { text: name, tone: "neutral" },
+        sentence: t("audit.aiToolChangedDetail", { name }),
+        warn: false,
+      };
+    }
     case "ai_action_requested": {
       const name = String(event.details?.via ?? "-");
       const target = String(event.details?.target ?? "-");

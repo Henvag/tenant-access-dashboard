@@ -100,6 +100,7 @@ export type AuditEventType =
   | "ai_tool_used"
   | "ai_action_requested"
   | "ai_action_rejected"
+  | "ai_tool_changed"
   | "app_login"
   | "app_login_denied";
 
@@ -566,6 +567,7 @@ export type AiTool = {
   owner_name: string | null;
   mine: boolean;
   can_write: boolean;
+  allowed_tools: string[] | null;
   via_oauth: boolean;
   key_hint: string;
   state: "active" | "expired" | "revoked";
@@ -578,6 +580,7 @@ export type AiToolList = {
   mcp_url: string;
   max_tokens: number;
   tools: AiTool[];
+  mcp_tools: { name: string; write: boolean }[];
 };
 
 export type AiToolCreated = AiTool & { token: string; mcp_url: string };
@@ -590,6 +593,7 @@ export function createAiTool(input: {
   name: string;
   can_write: boolean;
   expires_in_days: number;
+  allowed_tools: string[] | null;
 }): Promise<AiToolCreated> {
   return request<AiToolCreated>("/ai-tools", {
     method: "POST",
@@ -599,6 +603,13 @@ export function createAiTool(input: {
 
 export function revokeAiTool(id: string): Promise<void> {
   return request<void>(`/ai-tools/${id}`, { method: "DELETE" });
+}
+
+export function limitAiTool(id: string, allowed_tools: string[] | null): Promise<AiTool> {
+  return request<AiTool>(`/ai-tools/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ allowed_tools }),
+  });
 }
 
 export type AiToolRequest = {

@@ -47,6 +47,8 @@ class AiToolToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # None: every tool its access allows. Otherwise only these MCP tool names.
+    allowed_tools: Mapped[list[str] | None] = mapped_column(ARRAY(String(40)), nullable=True)
     # Set for a connection made through OAuth (claude.ai, ChatGPT, Codex): the
     # registered client, a rotating refresh token, and when the current access
     # token runs out. A pasted token has none of these.
