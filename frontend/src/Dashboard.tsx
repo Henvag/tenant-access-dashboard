@@ -55,8 +55,12 @@ import DomainsPanel from "./DomainsPanel";
 import OrganizationPanel from "./OrganizationPanel";
 import PartnersPanel from "./PartnersPanel";
 import StatCard from "./StatCard";
+import WeekActivity from "./WeekActivity";
 import UserTable from "./UserTable";
 import WebhooksPanel from "./WebhooksPanel";
+
+/** Audit rows loaded for Overview: recent activity and the 7-day bars. The API allows 200. */
+const AUDIT_LOAD = 200;
 
 type View = "overview" | "ask" | "people" | "apps" | "ai-tools" | "organization" | "audit" | "billing";
 type RoleFilter = "all" | "admin" | "user";
@@ -131,7 +135,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
     setLoadingAudit(true);
     setErrorCode(null);
     try {
-      const [nextUsers, nextEvents] = await Promise.all([listUsers(), listAuditEvents(50)]);
+      const [nextUsers, nextEvents] = await Promise.all([listUsers(), listAuditEvents(AUDIT_LOAD)]);
       setUsers(nextUsers);
       setEvents(nextEvents);
     } catch (err) {
@@ -520,21 +524,14 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
                 value={pendingPeople ? "-" : stats.total}
                 hint={t("stats.peopleHint")}
               />
-              <StatCard
-                label={t("stats.admins")}
-                value={pendingPeople ? "-" : stats.admins}
-                hint={t("stats.adminsHint")}
-              />
-              <StatCard
-                label={t("stats.members")}
-                value={pendingPeople ? "-" : stats.members}
-                hint={t("stats.membersHint")}
-              />
+              <StatCard label={t("stats.admins")} value={pendingPeople ? "-" : stats.admins} />
+              <StatCard label={t("stats.members")} value={pendingPeople ? "-" : stats.members} />
               <StatCard
                 label={t("stats.active")}
                 value={pendingPeople ? "-" : stats.activeWeek}
-                hint={t("stats.activeHint")}
-              />
+              >
+                {events ? <WeekActivity events={events} complete={events.length < AUDIT_LOAD} /> : null}
+              </StatCard>
             </section>
 
             <AppTiles refreshKey={tilesKey} signedInEmail={me.email} />
@@ -618,11 +615,11 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
                   setUsers((current) =>
                     (current ?? []).map((u) => (u.id === updated.id ? updated : u)),
                   );
-                  void listAuditEvents(50).then(setEvents).catch(() => undefined);
+                  void listAuditEvents(AUDIT_LOAD).then(setEvents).catch(() => undefined);
                 }}
                 onUserDeleted={(userId) => {
                   setUsers((current) => (current ?? []).filter((u) => u.id !== userId));
-                  void listAuditEvents(50).then(setEvents).catch(() => undefined);
+                  void listAuditEvents(AUDIT_LOAD).then(setEvents).catch(() => undefined);
                 }}
                 emptyTitle={isFiltering ? t("people.noMatches") : t("people.emptyTitle")}
                 emptyBody={isFiltering ? t("people.noMatchesBody") : t("people.emptyBody")}
@@ -632,7 +629,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
           {actorIsOwner ? (
             <PartnersPanel
               tenantName={me.tenant_name}
-              onChange={() => void listAuditEvents(50).then(setEvents).catch(() => undefined)}
+              onChange={() => void listAuditEvents(AUDIT_LOAD).then(setEvents).catch(() => undefined)}
             />
           ) : null}
           </>
@@ -645,7 +642,7 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
             onUpgrade={() => setView("billing")}
             onChanged={() => {
               setTilesKey((k) => k + 1);
-              void listAuditEvents(50).then(setEvents).catch(() => undefined);
+              void listAuditEvents(AUDIT_LOAD).then(setEvents).catch(() => undefined);
             }}
           />
         ) : view === "billing" ? (

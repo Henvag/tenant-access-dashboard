@@ -249,13 +249,6 @@ export default function Landing({
           </div>
           <ProductFilm />
         </div>
-        <div className="landing-film">
-          <div className="landing-film-head">
-            <h3>{t("askFilm.title")}</h3>
-            <p className="hint">{t("askFilm.lede")}</p>
-          </div>
-          <ProductFilm name="ask" />
-        </div>
       </section>
 
       <section className="landing-section" id="apps" aria-labelledby="apps-title">
@@ -283,6 +276,17 @@ export default function Landing({
 
       <section className="landing-section" id="ai" aria-labelledby="ai-title">
         <SectionHead id="ai-title" title={t("landing.ai.title")} lede={t("landing.ai.lede")} />
+        <div className="landing-film">
+          <div className="landing-film-head">
+            <h3>{t("askFilm.title")}</h3>
+            <p className="hint">{t("askFilm.lede")}</p>
+          </div>
+          <ProductFilm name="ask" />
+        </div>
+        <div className="landing-film-head ai-own-head">
+          <h3>{t("landing.ai.ownTitle")}</h3>
+          <p className="hint">{t("landing.ai.ownLede")}</p>
+        </div>
         <div className="ai-layout">
           <ul className="ai-points">
             {(["signin", "scope", "offboard", "logged"] as const).map((key) => (

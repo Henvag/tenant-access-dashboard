@@ -15,8 +15,8 @@
     /* Left column: one line at a time */
     .d-line {
       position: absolute;
-      left: 192px;
-      width: 408px;
+      left: 120px;
+      width: 384px;
       top: 0;
       bottom: 0;
       display: flex;
@@ -24,7 +24,7 @@
       justify-content: center;
     }
     .d-big {
-      font-size: 50px;
+      font-size: 46px;
       line-height: 1.12;
       font-weight: 600;
       letter-spacing: -0.02em;
@@ -54,10 +54,10 @@
     /* The app window */
     #d-win {
       position: absolute;
-      left: 648px;
-      top: 173px;
-      width: 1176px;
-      height: 735px;
+      left: 552px;
+      top: 128px;
+      width: 1320px;
+      height: 825px;
       border-radius: 12px;
       box-shadow:
         0 1px 2px rgba(17, 20, 24, 0.06),
@@ -216,9 +216,9 @@
           <div id="d-scr-overview" class="d-scr"><img class="d-only-en" src="assets/shots/en/overview.png" alt="" /><img class="d-only-no" src="assets/shots/no/overview.png" alt="" /></div>
           <div id="d-scr-apps" class="d-scr d-later">
             <img class="d-only-en" src="assets/shots/en/apps.png" alt="" /><img class="d-only-no" src="assets/shots/no/apps.png" alt="" />
-            <div id="d-v1" class="d-veil" style="left: 311px; top: 236px; width: 1067px; height: 86px"></div>
-            <div id="d-v2" class="d-veil" style="left: 311px; top: 322px; width: 1067px; height: 86px"></div>
-            <div id="d-v3" class="d-veil" style="left: 311px; top: 408px; width: 1067px; height: 86px"></div>
+            <div id="d-v1" class="d-veil" style="left: 311px; top: 215px; width: 1067px; height: 86px"></div>
+            <div id="d-v2" class="d-veil" style="left: 311px; top: 301px; width: 1067px; height: 86px"></div>
+            <div id="d-v3" class="d-veil" style="left: 311px; top: 387px; width: 1067px; height: 86px"></div>
           </div>
           <div id="d-scr-people" class="d-scr d-later"><img class="d-only-en" src="assets/shots/en/people-active.png" alt="" /><img class="d-only-no" src="assets/shots/no/people-active.png" alt="" /></div>
           <div id="d-scr-menu" class="d-scr d-later">
@@ -268,8 +268,8 @@
       const cur = $("#d-cursor");
 
       // Window and camera geometry. Content coordinates are the app's CSS pixels (1440 x 900).
-      const W = 1176;
-      const H = 735;
+      const W = 1320;
+      const H = 825;
       const S0 = W / 1440;
       const BASE = { x: 0, y: 0, scale: S0 };
       function region(cx, cy, s) {
@@ -280,24 +280,24 @@
         return { x, y, scale: s };
       }
       const R = {
-        tiles: region(589, 340, 1.84),
-        apps: region(610, 330, 1.84),
+        tiles: region(627, 340, 1.84),
+        apps: region(610, 309, 1.84),
         peopleA: region(620, 613, 1.84),
         peopleB: region(1075, 640, 1.84),
         audit: region(652, 450, 1.76),
       };
       // Points the cursor visits, from the boxes in assets/shots/<lang>/geo.json.
       const P = {
-        grafana: { x: 591, y: 383 },
-        navApps: { x: 76, y: 368 },
-        navPeople: { x: 76, y: 325 },
+        grafana: { x: 627, y: 383 },
+        navApps: { x: 76, y: 325 },
+        navPeople: { x: 76, y: 282 },
         kebab: { x: 1358, y: 613 },
         disable: { x: 1250, y: 695 },
         navAudit: { x: 76, y: 455 },
         ...{
           // Policy pills and the Failed sign-in pill change width with the language.
-          en: { everyone: { x: 466, y: 262 }, assigned: { x: 483, y: 348 }, admins: { x: 457, y: 434 }, refused: { x: 738, y: 399 } },
-          no: { everyone: { x: 451, y: 262 }, assigned: { x: 485, y: 348 }, admins: { x: 479, y: 434 }, refused: { x: 749, y: 399 } },
+          en: { everyone: { x: 466, y: 241 }, assigned: { x: 483, y: 327 }, admins: { x: 457, y: 413 }, refused: { x: 695, y: 386 } },
+          no: { everyone: { x: 451, y: 241 }, assigned: { x: 485, y: 327 }, admins: { x: 479, y: 413 }, refused: { x: 685, y: 386 } },
         }[L],
       };
       const AUDIT_SCROLL = 907;
@@ -418,8 +418,8 @@
       lineOut(`#d-l4 ${only} .d-w`, 20.3);
 
       // Hand-off: the sidebar's mark lifts out and lands where the end card holds it.
-      const mx = 648 + S0 * 22.4;
-      const my = 173 + S0 * 21.6;
+      const mx = 552 + S0 * 22.4;
+      const my = 128 + S0 * 21.6;
       const ms = (S0 * 28) / 96;
       tl.fromTo("#d-mark", { x: mx - 912, y: my - 330, scale: ms }, { x: 0, y: 0, scale: 1, duration: 0.65, ease: "power2.inOut" }, 20.55);
       tl.fromTo("#d-mark", { opacity: 0 }, { opacity: 1, duration: 0.01, immediateRender: false }, 20.55);
