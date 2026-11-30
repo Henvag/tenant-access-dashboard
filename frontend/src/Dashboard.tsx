@@ -60,6 +60,7 @@ import StatCard from "./StatCard";
 import WeekActivity from "./WeekActivity";
 import UserTable from "./UserTable";
 import WebhooksPanel from "./WebhooksPanel";
+import { HELP_EMAIL, HELP_MAILTO } from "./contact";
 
 /** Audit rows loaded for Overview: recent activity and the 7-day bars. The API allows 200. */
 const AUDIT_LOAD = 200;
@@ -411,6 +412,10 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
               </span>
             </div>
           </div>
+          <a className="sidebar-help" href={HELP_MAILTO}>
+            <span>{t("sidebar.help")}</span>
+            <span className="sidebar-help-email">{HELP_EMAIL}</span>
+          </a>
           <div className="sidebar-actions">
             <LanguageToggle variant="dark" />
             <a className="btn btn-ghost" href={logoutUrl()}>
