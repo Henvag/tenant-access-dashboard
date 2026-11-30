@@ -19,6 +19,26 @@ Worker routes in Cloudflare (see [cloudflare/edge/README.md](../../cloudflare/ed
 Do not set up a pinger to keep it awake: the free hours (750 a month) are shared with
 the other free services in the Render workspace, and a 24/7 pinger would use them up.
 
+## Cloudflare email: Workers KV daily limit reached (50% / 100%)
+
+**You see:** an email "[Alert] KV daily operation limit 50% reached". Free plan: 1,000
+writes and 100,000 reads a day, reset at 00:00 UTC (01:00 Norwegian time).
+
+**Why:** only the edge Worker uses KV. Writes should be rare (a page is stored only
+when it changed), so many writes mean something makes the pages differ on every fetch.
+On 2026-11-30 that was Cloudflare Email Obfuscation rewriting a mailto link with a
+random code; the Worker now ignores that. A new per-response value in the HTML (a
+nonce, a timestamp, another Cloudflare rewrite) would cause the same thing.
+
+**Check:** fetch a page twice straight from Render and compare:
+`curl -s 'https://tenantaccess.me/?a=1' > a; curl -s 'https://tenantaccess.me/?a=2' > b; diff a b`
+(the query string skips the Worker). Ignore the `a=1`/`a=2` lines.
+
+**Do:** nothing urgent. If the limit is reached, the Worker passes visits to Render and
+the site still works, only slower while Render wakes. Fix whatever changes per response
+(or make `digest()` in `cloudflare/edge/worker.js` ignore it). Don't upgrade to Workers
+Paid for this.
+
 ## Site is down for everyone
 
 **Check in this order:**

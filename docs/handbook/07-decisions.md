@@ -90,4 +90,5 @@ Format: **date, decision.** Why. (Link if there is one.)
 | 2026-10-31 | Found RLS not enforced in production (owner role) | `tenant_app` role, start-up guard |
 | 2026-11-02 to 03 | Three deploys of `022_deletion` migrated and never opened their port; fallback version could not run on the newer database | Set `alembic_version` back, rolled back, then preflight (PR #21). Cause unknown. |
 | 2026-11-27 to 28 | Google could not fetch the sitemap (Render asleep, 503) | robots.txt and sitemap.xml added to the edge Worker (PR #34) |
+| 2026-11-30 | Cloudflare email: 50% of the daily KV free limit used. Email Obfuscation gave the new help mailto link a random code per response, so every refresh rewrote every page | Edge Worker ignores that code when comparing pages, refreshes every 10 minutes instead of every minute (wake stays at 1 minute), and passes visits to Render if KV fails |
 | 2026-11-28 | Ask answers cut off / 502 | Model "thinking" ate the token limit; thinking turned off |

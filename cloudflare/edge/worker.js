@@ -8,7 +8,10 @@
 //  - The public pages (/, /no, /privacy, /personvern, /dpa, /databehandleravtale) are kept
 //    in Workers KV. A visit gets
 //    the stored copy straight away, and in the background the Worker asks Render for a
-//    fresh one (which also wakes Render up) and stores it if it changed.
+//    fresh one at most every ten minutes, wakes Render at most once a minute, and stores a
+//    page only if its content changed.
+//  - If KV fails (for example the free plan's daily limit is used up), the visit is passed
+//    to Render as it would be without this Worker.
 //  - The scripts, styles, fonts and images those pages load (/assets/...) are kept too.
 //  - Anything that can't be answered from KV is passed to Render unchanged.
 //
@@ -35,8 +38,11 @@ const CRAWLER_FILES = new Set(["/robots.txt", "/sitemap.xml"]);
 const PUBLIC_JSON = new Set(["/billing/plans"]);
 // Videos are fetched in byte ranges, which KV copies don't answer. They go to Render.
 const PASS_THROUGH_ASSET = /\.(mp4|webm)$/;
-// How often one Cloudflare location asks Render for a fresh copy of a page.
-const REFRESH_SECONDS = 60;
+// How often one Cloudflare location wakes Render (cheap, no KV).
+const WAKE_SECONDS = 60;
+// How often one Cloudflare location asks Render for fresh copies of the pages. Each round
+// reads one KV key per page, and KV allows 100,000 reads a day on the free plan.
+const REFRESH_SECONDS = 600;
 // KV holds values up to 25 MiB.
 const MAX_BYTES = 20 * 1024 * 1024;
 // Headers from Render worth keeping on the stored copy.
@@ -69,7 +75,7 @@ export default {
 async function page(url, env, ctx) {
   const key = `page:${url.pathname}`;
   const stored = await env.PAGES.getWithMetadata(key, "arrayBuffer");
-  ctx.waitUntil(refreshIfDue(url, env));
+  ctx.waitUntil(refreshIfDue(url, env).catch((error) => console.error("refresh failed", error)));
   if (stored.value) return respond(stored.value, stored.metadata, "hit");
 
   // Nothing stored yet: wait for Render this once, then keep the copy.
@@ -77,7 +83,7 @@ async function page(url, env, ctx) {
   if (!storable(fresh)) return fresh;
   const body = await fresh.arrayBuffer();
   const metadata = metadataFor(fresh, await digest(body));
-  ctx.waitUntil(storePage(key, body, metadata, url, env));
+  ctx.waitUntil(storePage(key, body, metadata, url, env).catch((error) => console.error("store failed", error)));
   return respond(body, metadata, "miss");
 }
 
@@ -90,25 +96,24 @@ async function asset(request, url, env, ctx) {
   if (!storable(fresh)) return fresh;
   const body = await fresh.arrayBuffer();
   const metadata = metadataFor(fresh, null);
-  if (body.byteLength <= MAX_BYTES) ctx.waitUntil(env.PAGES.put(key, body, { metadata }));
+  if (body.byteLength <= MAX_BYTES) {
+    ctx.waitUntil(env.PAGES.put(key, body, { metadata }).catch((error) => console.error("store failed", error)));
+  }
   return respond(body, metadata, "miss");
 }
 
-/** Ask Render for fresh copies of all the public pages, at most once a minute per
- * location, so a visit to one page also keeps the others current. */
+/** Wake Render at most once a minute per location, and ask it for fresh copies of all
+ * the public pages at most once every ten minutes, so a visit to one page also keeps the
+ * others current. The "already done" markers live in the Cache API, which costs nothing. */
 async function refreshIfDue(url, env) {
-  const cache = caches.default;
-  const marker = new Request("https://edge-refresh.invalid/");
-  if (await cache.match(marker)) return;
-  await cache.put(
-    marker,
-    new Response("", { headers: { "Cache-Control": `max-age=${REFRESH_SECONDS}` } }),
-  );
+  if (!(await claim("https://edge-wake.invalid/", WAKE_SECONDS))) return;
 
   // Wake the server (and its database) now, so a sign-in a few seconds later is quick.
   const wake = fetch(new URL("/health", url.origin), { headers: { "User-Agent": "tenant-access-edge" } })
     .then((response) => response.body?.cancel())
     .catch(() => undefined);
+
+  if (!(await claim("https://edge-refresh.invalid/", REFRESH_SECONDS))) return await wake;
 
   // The page being visited first.
   for (const path of new Set([url.pathname, ...PAGES, ...PUBLIC_JSON, ...CRAWLER_FILES])) {
@@ -117,6 +122,15 @@ async function refreshIfDue(url, env) {
     );
   }
   await wake;
+}
+
+/** True the first time it's called in a period for this location, false after that. */
+async function claim(name, seconds) {
+  const cache = caches.default;
+  const marker = new Request(name);
+  if (await cache.match(marker)) return false;
+  await cache.put(marker, new Response("", { headers: { "Cache-Control": `max-age=${seconds}` } }));
+  return true;
 }
 
 async function refreshOne(url, env) {
@@ -207,7 +221,14 @@ function respond(body, metadata, state) {
   return new Response(body, { status: 200, headers });
 }
 
+/** Hash of a page's content, ignoring what Cloudflare changes on every response: Email
+ * Obfuscation encodes each email address with a new random key per request, so without
+ * this every page with a mailto link looked changed on every refresh and was written to
+ * KV again (that used up half the 1,000 daily writes in 12 minutes on 2026-11-30). */
 async function digest(body) {
-  const hash = await crypto.subtle.digest("SHA-256", body);
+  const text = new TextDecoder().decode(body)
+    .replace(/\/cdn-cgi\/l\/email-protection#[0-9a-f]+/g, "/cdn-cgi/l/email-protection")
+    .replace(/data-cfemail="[0-9a-f]+"/g, 'data-cfemail=""');
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
