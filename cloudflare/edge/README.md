@@ -23,14 +23,19 @@ Everything else, including sign-in (`/auth/*`), the OIDC provider (`/oauth/*`,
 `/.well-known/*`), the API and any address with a query string such as
 `/?continue=grafana`, never reaches the Worker and goes to Render as before.
 
-On each visit it answers from its stored copy, and at most once a minute it asks Render
-for fresh copies (that request is also what wakes Render). After a deploy, the first
+On each visit it answers from its stored copy. At most once a minute per Cloudflare
+location it wakes Render, and at most every ten minutes it asks Render for fresh copies. After a deploy, the first
 visit can still get the previous version; the one after that gets the new one. The
 response header `X-Edge-Copy: hit` shows a page came from the stored copy.
 
 Storage is the Workers KV namespace `tenant-access-edge-pages`. It only writes when a
 page changed, so it stays far inside the free plan (1,000 writes and 100,000 reads a day,
-100,000 Worker requests a day).
+100,000 Worker requests a day). "Changed" ignores the email links Cloudflare's Email
+Obfuscation rewrites with a new random code on every response; before that was ignored,
+the mailto link added on 2026-11-30 made every page look new on every refresh and used
+half the daily writes in 12 minutes. If KV fails anyway (limit reached), visits are
+passed to Render as if the Worker weren't there, so the site still works, only slower
+while Render wakes.
 
 ## Turning it on (once)
 
