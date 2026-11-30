@@ -31,6 +31,7 @@ import ProductFilm from "./ProductFilm";
 import SeparationFigure from "./SeparationFigure";
 import SignupForm from "./SignupForm";
 import claudeMark from "./assets/claude.svg";
+import { HELP_MAILTO } from "./contact";
 
 type Tab = "signin" | "register";
 
@@ -384,6 +385,7 @@ export default function Landing({
           <a href={pagePath("privacy", lang)}>{t("landing.privacy")}</a>
           <a href={pagePath("dpa", lang)}>{t("landing.dpa")}</a>
           <a href={pagePath("terms", lang)}>{t("landing.terms")}</a>
+          <a href={HELP_MAILTO}>{t("landing.help")}</a>
           {lang === "no" ? <a href={GUIDES_PATH}>Guider</a> : null}
         </span>
       </footer>

@@ -55,6 +55,13 @@ The interface, front page, privacy page, data processing agreement and terms are
 English and Norwegian (bokmål). Norwegian pages have their own addresses (`/no`,
 `/personvern`, `/databehandleravtale`, `/vilkar`, `/no/guider`).
 
+## Getting help
+
+People write to post@teknologihjelpen.no (Teknologihjelpen runs the service). The address
+is in one place, `frontend/src/contact.ts`, and shows as "Need help?" at the bottom of the
+dashboard sidebar (address hidden on phones, the link stays) and as "Help and contact" in
+the front page footer. The privacy page and data processing agreement name it in their text.
+
 ## What it is not (yet)
 
 - Not tried against a paying Slack workspace, real SAML service providers, or live

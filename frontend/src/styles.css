@@ -409,6 +409,26 @@ input:focus {
 }
 
 
+.sidebar-help {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.8125rem;
+  color: var(--side-muted);
+  text-decoration: none;
+}
+
+.sidebar-help:hover,
+.sidebar-help:focus-visible {
+  color: inherit;
+}
+
+.sidebar-help-email {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
 .sidebar-actions {
   display: flex;
   align-items: center;
@@ -3813,6 +3833,10 @@ a.tile:active {
   }
 
   .me-text {
+    display: none;
+  }
+
+  .sidebar-help-email {
     display: none;
   }
 
