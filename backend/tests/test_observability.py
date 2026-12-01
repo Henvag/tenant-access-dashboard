@@ -61,7 +61,7 @@ async def test_health_ok_when_database_up(monkeypatch):
     transport_app = main.app
     # Lifespan configures logging/oauth; TestClient handles it.
     with TestClient(transport_app) as client:
-        response = client.get("/health")
+        response = client.get("/health/db")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "database": "ok"}
     assert "X-Request-ID" in response.headers
@@ -77,6 +77,21 @@ async def test_health_degraded_when_database_down(monkeypatch):
 
     monkeypatch.setattr(main, "database_reachable", down)
     with TestClient(main.app) as client:
-        response = client.get("/health")
+        response = client.get("/health/db")
     assert response.status_code == 503
     assert response.json() == {"status": "degraded", "database": "unavailable"}
+
+
+@pytest.mark.asyncio
+async def test_health_never_touches_the_database(monkeypatch):
+    """Render calls /health every 5 seconds; a query there kept Neon awake all day."""
+    from app import main
+
+    async def must_not_run() -> bool:
+        raise AssertionError("/health queried the database")
+
+    monkeypatch.setattr(main, "database_reachable", must_not_run)
+    with TestClient(main.app) as client:
+        response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}

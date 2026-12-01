@@ -43,7 +43,7 @@ Paid for this.
 
 **Check in this order:**
 
-1. `https://tenant-access-dashboard.onrender.com/health`. If this works but
+1. `https://tenant-access-dashboard.onrender.com/health/db`. If this works but
    tenantaccess.me does not, the problem is Cloudflare (DNS, SSL mode, a rule). See
    [cloudflare.md](../cloudflare.md).
 2. Render dashboard, `tenant-access-dashboard`, **Events** and **Logs**. Was there a
@@ -63,7 +63,33 @@ pay for the dashboard service, or suspend other free services in the workspace.
 - `DATABASE_URL` must be Neon's **direct** URL, not the pooled one (`-pooler` in the
   host). asyncpg breaks behind PgBouncer.
 - Neon's free plan has a monthly compute and storage limit. Check usage in the Neon
-  console.
+  console. See the next section if Neon emails about it.
+
+## Neon email: compute allowance used (80% / 100%)
+
+The free plan gives 100 CU-hours a month. The compute is 0.25 CU, so it can be awake about
+400 hours, a bit over half the month. It only stays inside that if it scales to zero
+(after 5 minutes without queries, `suspend_timeout_seconds` 0 means that default).
+
+**What happened in November 2026:** Render's health check called `/health` every 5
+seconds, and `/health` ran `SELECT 1`. The webhook and Slack workers also queried their
+outboxes every 5 seconds. So the database was awake whenever Render was, and Render is
+awake most of the day because the edge Worker wakes it on visits. Fixed in December 2026:
+`/health` no longer touches the database, and the workers wait for a doorbell instead of
+polling (see [Background work](02-architecture.md#background-work)).
+
+**If it happens again:**
+
+1. Neon console, project `tenant-access`, **Monitoring**: is the compute ever suspended?
+   If it never goes idle, something queries the database on a timer.
+2. Render logs for `tenant-access-dashboard`: look for a path called every few seconds or
+   minutes that uses the database. Visitors' public pages (served by the edge Worker),
+   `/health` and `/billing/plans` do not.
+3. Outline uses the same Neon compute (database `outline`). Its `/_health` checks the
+   database, so while Outline is awake Neon is too. It sleeps after 15 minutes like the
+   dashboard; leave it asleep when it is not being shown.
+4. Do not upgrade the plan or add a keep-alive. Neon's compute starts again in under a
+   second on the next query.
 
 **App refuses to start with an RLS / BYPASSRLS message:** `DATABASE_URL` points at a role
 that can skip row-level security, usually `neondb_owner`. Point it back at `tenant_app`.
@@ -139,7 +165,7 @@ expired.
 ## Webhooks or Slack changes are not arriving
 
 - The sender only runs while Render is awake. Queued work goes out after it wakes and
-  retries for about 7 hours.
+  retries for about 7 hours. New work is picked up at once (doorbell), retries when due.
 - Check `WEBHOOKS_WORKER_ENABLED` / `PROVISIONING_WORKER_ENABLED` are not `false`.
 - Webhook endpoints must be public HTTPS. Private and internal addresses are refused.
 - For Slack, check the SCIM token in the app's settings is still valid (Slack needs a

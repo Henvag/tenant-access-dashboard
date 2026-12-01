@@ -26,6 +26,9 @@ Format: **date, decision.** Why. (Link if there is one.)
   search engines do not hit a sleeping Render. Remove its routes once Render is paid.
 - **2026-11-28, Render stays the platform to grow on.** Paid Starter first, then bigger.
   Moving the app to Cloudflare Workers was rejected (would be a full rewrite).
+- **2026-12-01, nothing may query the database on a timer.** Neon's free compute only
+  lasts the month if it scales to zero. `/health` is liveness only (`/health/db` checks the
+  database) and the outbox workers wait for a doorbell instead of polling every 5 seconds.
 - **Pending: pay for Render (about 7 USD/month)** once employers or IT firms start using
   it. Then remove the edge Worker routes and do the load test on a separate copy.
 
@@ -91,4 +94,5 @@ Format: **date, decision.** Why. (Link if there is one.)
 | 2026-11-02 to 03 | Three deploys of `022_deletion` migrated and never opened their port; fallback version could not run on the newer database | Set `alembic_version` back, rolled back, then preflight (PR #21). Cause unknown. |
 | 2026-11-27 to 28 | Google could not fetch the sitemap (Render asleep, 503) | robots.txt and sitemap.xml added to the edge Worker (PR #34) |
 | 2026-11-30 | Cloudflare email: 50% of the daily KV free limit used. Email Obfuscation gave the new help mailto link a random code per response, so every refresh rewrote every page | Edge Worker ignores that code when comparing pages, refreshes every 10 minutes instead of every minute (wake stays at 1 minute), and passes visits to Render if KV fails |
+| 2026-11-30 | Neon email: 80% of the monthly free compute used. Render's 5 second health check ran `SELECT 1`, and both outbox workers polled every 5 seconds, so Neon never scaled to zero while Render was up | `/health` without the database, `/health/db` for checks, workers wake on commit or when a retry is due |
 | 2026-11-28 | Ask answers cut off / 502 | Model "thinking" ate the token limit; thinking turned off |

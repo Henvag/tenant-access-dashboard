@@ -120,8 +120,20 @@ app.include_router(saml_router)
 
 
 @app.get("/health")
-async def health(response: Response):
-    """Liveness + DB readiness. Render uses this path as the health check."""
+async def health():
+    """Liveness only, without touching the database.
+
+    Render calls this every 5 seconds while the server is up, and the edge Worker calls it
+    to wake the server. A database query here kept Neon awake around the clock and used
+    most of its free monthly compute. The database is still checked at startup (the RLS
+    check), so a deploy that can't reach it fails; use /health/db to check it on demand.
+    """
+    return {"status": "ok"}
+
+
+@app.get("/health/db")
+async def health_db(response: Response):
+    """Database readiness, for people and the daily check. Wakes Neon if it is asleep."""
     db_ok = await database_reachable()
     body = {
         "status": "ok" if db_ok else "degraded",

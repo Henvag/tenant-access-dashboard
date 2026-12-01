@@ -93,11 +93,21 @@ migrating if the database is ahead (after a rollback). Details in
 
 ## Background work
 
-Two tasks run inside the web process every 5 seconds:
+Two tasks run inside the web process:
 
 - **Webhooks** (`webhook_outbox`), switch off with `WEBHOOKS_WORKER_ENABLED=false`.
 - **Slack provisioning** (`provision_outbox`), switch off with
   `PROVISIONING_WORKER_ENABLED=false`.
+
+They do not poll. Each one checks its outbox when the process starts, right after a
+request commits new work (a "doorbell", `app/background.py`), when the earliest retry
+falls due, and otherwise only every 6 hours. This lets Neon scale to zero while the server
+is up; see [Neon compute allowance](04-runbooks.md#neon-email-compute-allowance-used-80--100).
+Anything new that queues work must ring the matching doorbell
+(`webhooks_doorbell` / `provisioning_doorbell` `.ring_after_commit(session)`).
+
+`/health` never touches the database either (Render calls it every 5 seconds). Use
+`/health/db` to check the database.
 
 Both retry for about 7 hours. While Render sleeps, nothing is sent; queued work goes out
 when it wakes. If the service ever runs more than one instance, keep each worker on in

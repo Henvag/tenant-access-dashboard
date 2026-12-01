@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -10,12 +9,12 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.rls import set_tenant_rls
+from app.background import provisioning_doorbell, run_outbox_forever
 from app.models import AppAccount, ProvisionOutbox
 from app.provisioning.service import sync_account
 
 log = logging.getLogger(__name__)
 
-POLL_SECONDS = 5.0
 BATCH = 20
 
 
@@ -58,12 +57,13 @@ async def run_once(factory: async_sessionmaker[AsyncSession]) -> int:
         return len(rows)
 
 
+async def next_due(factory: async_sessionmaker[AsyncSession]) -> datetime | None:
+    """When the earliest queued row falls due, or None if the outbox is empty."""
+    async with factory() as session:
+        return await session.scalar(select(func.min(ProvisionOutbox.next_attempt_at)))
+
+
 async def run_forever(factory: async_sessionmaker[AsyncSession]) -> None:
-    while True:
-        try:
-            await run_once(factory)
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # keep going after a bad batch or a DB blip
-            log.exception("provisioning worker batch failed")
-        await asyncio.sleep(POLL_SECONDS)
+    await run_outbox_forever(
+        "provisioning", provisioning_doorbell, lambda: run_once(factory), lambda: next_due(factory), BATCH
+    )

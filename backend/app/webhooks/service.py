@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.secrets import decrypt_secret
 from app.demo import is_demo_tenant
 from app.safe_http import BlockedAddress, public_client
+from app.background import webhooks_doorbell
 from app.models import AuditEvent, AuditEventType, WebhookDelivery, WebhookEndpoint, WebhookOutbox
 from app.webhooks.signing import sign
 
@@ -145,6 +146,7 @@ async def enqueue_for_event(session: AsyncSession, event: AuditEvent) -> int:
         session.add(
             WebhookOutbox(delivery_id=delivery.id, tenant_id=event.tenant_id, next_attempt_at=now)
         )
+    webhooks_doorbell.ring_after_commit(session)
     # Keep the delivery log short.
     await session.execute(
         delete(WebhookDelivery).where(

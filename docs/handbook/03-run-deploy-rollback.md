@@ -65,7 +65,8 @@ the old code on the new database:
 
 - Render dashboard, `tenant-access-dashboard`, **Events**: the deploy says live.
 - Logs: look for `start.sh: starting the server` and no traceback after it.
-- `https://tenantaccess.me/health` returns OK (it checks the database).
+- `https://tenantaccess.me/health/db` returns OK (it checks the database; plain `/health`
+  only says the server is up).
 - Sign in, open Overview. If you changed sign-in or apps, open Grafana through the
   dashboard too.
 
