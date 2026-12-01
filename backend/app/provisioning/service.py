@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.secrets import decrypt_secret
 from app.auth.audit import record_account_change
+from app.background import provisioning_doorbell
 from app.demo import is_demo_tenant
 from app.models import (
     AccessPolicy,
@@ -100,6 +101,7 @@ async def _enqueue(db: AsyncSession, account: AppAccount) -> None:
             index_elements=[ProvisionOutbox.account_id], set_={"next_attempt_at": now}
         )
     )
+    provisioning_doorbell.ring_after_commit(db)
 
 
 async def _account(

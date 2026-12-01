@@ -31,7 +31,7 @@ Browser ──HTTPS──▶ App (FastAPI + React, one origin)
 | Secure cookies in production | `SessionMiddleware` (`https_only`) |
 | Failed + successful sign-ins audited per tenant; access disable/enable audited | `audit_events` |
 | JSON logs + `X-Request-ID` | observability middleware |
-| `/health` checks DB (used by Render/Fly probes) | `GET /health` |
+| `/health` is liveness only (Render probes it every 5 s); `/health/db` checks the DB | `GET /health`, `GET /health/db` |
 | Secrets via env / platform secret stores, not git | Render Blueprint, Fly secrets, `.env` gitignored |
 | Basic browser hardening headers | `SecurityHeadersMiddleware` |
 | Real visitor IP: `CF-Connecting-IP` only when the connecting peer is a Cloudflare edge, so direct calls to the Render origin can't fake it | `app/http_client.py` → audit, rate limits |
@@ -45,7 +45,7 @@ Browser ──HTTPS──▶ App (FastAPI + React, one origin)
 4. **Credential stuffing / login spam**: in-app per-IP limits (30/min on auth, 60/min on token). Optional Cloudflare edge rules on top; see [`docs/cloudflare.md`](cloudflare.md). Multi-instance deploys would need a shared store (Redis) for the counters.
 5. **Identity conflict** (same email+IdP, different `sub`): we reject and audit rather than silently merge. That's intentional.
 6. **Stale access**: owners and admins can disable users in People; login and existing sessions are rejected (`user_disabled`). The company **owner** (first user on the tenant) can promote/demote admins; promoted admins can only disable members. You can't disable yourself, the owner, or the last active admin.
-7. **Public `/health`**: exposes DB up/down only; fine for probes. Don't hang richer internals off it.
+7. **Public `/health` and `/health/db`**: `/health` never touches the DB (so Neon can scale to zero); `/health/db` exposes DB up/down only. Don't hang richer internals off either.
 8. **Open redirect via `/oauth/authorize`**: `redirect_uri` must equal a registered URI byte-for-byte; unknown clients or URIs land on our own error page, never on the attacker's URL.
 9. **Code interception / replay**: PKCE S256 is enforced when the RP sends a challenge (Grafana does); confidential clients that omit PKCE (Outline) still need the client secret. Codes are hashed at rest and burned on first use *or* first failed attempt.
 10. **Cross-tenant app access**: the token endpoint resolves `client_id → tenant_id` through `oauth_client_lookup` (public, no secrets) and sets RLS before reading anything else. A user from tenant B hitting tenant A's app is denied with `wrong_tenant` and audited under A.
