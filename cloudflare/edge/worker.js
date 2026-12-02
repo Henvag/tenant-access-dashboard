@@ -32,8 +32,16 @@ const PAGES = new Set([
   "/no/guider/grafana-innlogging-microsoft-365",
 ]);
 // Files search engines fetch. A 503 from a sleeping Render here makes Google treat the
-// whole site as blocked (robots.txt) or the sitemap as unreadable.
-const CRAWLER_FILES = new Set(["/robots.txt", "/sitemap.xml"]);
+// whole site as blocked (robots.txt) or the sitemap as unreadable, and keeps showing an
+// old icon in search results (Google's favicon fetcher got the "Application loading" page).
+const CRAWLER_FILES = new Set([
+  "/robots.txt",
+  "/sitemap.xml",
+  "/favicon.ico",
+  "/favicon.svg",
+  "/icon-192.png",
+  "/apple-touch-icon.png",
+]);
 // Public JSON the front page reads, the same for every visitor.
 const PUBLIC_JSON = new Set(["/billing/plans"]);
 // Videos are fetched in byte ranges, which KV copies don't answer. They go to Render.
@@ -91,7 +99,7 @@ async function asset(request, url, env, ctx) {
   if (PASS_THROUGH_ASSET.test(url.pathname)) return fetch(request);
   const key = `asset:${url.pathname}`;
   const stored = await env.PAGES.getWithMetadata(key, "arrayBuffer");
-  if (stored.value) return respond(stored.value, stored.metadata, "hit");
+  if (stored.value) return respond(stored.value, stored.metadata, "hit", true);
   const fresh = await fetch(request);
   if (!storable(fresh)) return fresh;
   const body = await fresh.arrayBuffer();
@@ -99,7 +107,7 @@ async function asset(request, url, env, ctx) {
   if (body.byteLength <= MAX_BYTES) {
     ctx.waitUntil(env.PAGES.put(key, body, { metadata }).catch((error) => console.error("store failed", error)));
   }
-  return respond(body, metadata, "miss");
+  return respond(body, metadata, "miss", true);
 }
 
 /** Wake Render at most once a minute per location, and ask it for fresh copies of all
@@ -203,7 +211,7 @@ function metadataFor(response, hash) {
   return { type: headers["content-type"] || "application/octet-stream", headers, hash };
 }
 
-function respond(body, metadata, state) {
+function respond(body, metadata, state, hashedName = false) {
   const headers = new Headers(metadata?.headers ?? {});
   const type = metadata?.type ?? "";
   if (type.startsWith("text/html")) {
@@ -211,11 +219,12 @@ function respond(body, metadata, state) {
     headers.set("Cache-Control", "no-cache, must-revalidate");
   } else if (type.includes("json")) {
     headers.set("Cache-Control", "no-store");
-  } else if (type.startsWith("text/plain") || type.includes("xml")) {
-    // robots.txt and sitemap.xml keep their names when they change.
-    headers.set("Cache-Control", "public, max-age=3600");
-  } else {
+  } else if (hashedName) {
+    // /assets files carry a content hash in their name, so they never change.
     headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  } else {
+    // robots.txt, sitemap.xml and the icons keep their names when they change.
+    headers.set("Cache-Control", "public, max-age=3600");
   }
   headers.set("X-Edge-Copy", state);
   return new Response(body, { status: 200, headers });
@@ -226,7 +235,15 @@ function respond(body, metadata, state) {
  * this every page with a mailto link looked changed on every refresh and was written to
  * KV again (that used up half the 1,000 daily writes in 12 minutes on 2026-11-30). */
 async function digest(body) {
-  const text = new TextDecoder().decode(body)
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(body);
+  } catch {
+    // An image (the icons): hash the bytes as they are.
+    const hash = await crypto.subtle.digest("SHA-256", body);
+    return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  text = text
     .replace(/\/cdn-cgi\/l\/email-protection#[0-9a-f]+/g, "/cdn-cgi/l/email-protection")
     .replace(/data-cfemail="[0-9a-f]+"/g, 'data-cfemail=""');
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));

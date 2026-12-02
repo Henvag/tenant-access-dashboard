@@ -23,6 +23,10 @@ routes = [
   { pattern = "tenantaccess.me/billing/plans", zone_name = "tenantaccess.me" },
   { pattern = "tenantaccess.me/robots.txt", zone_name = "tenantaccess.me" },
   { pattern = "tenantaccess.me/sitemap.xml", zone_name = "tenantaccess.me" },
+  { pattern = "tenantaccess.me/favicon.ico", zone_name = "tenantaccess.me" },
+  { pattern = "tenantaccess.me/favicon.svg", zone_name = "tenantaccess.me" },
+  { pattern = "tenantaccess.me/icon-192.png", zone_name = "tenantaccess.me" },
+  { pattern = "tenantaccess.me/apple-touch-icon.png", zone_name = "tenantaccess.me" },
   { pattern = "tenantaccess.me/assets/*", zone_name = "tenantaccess.me" },
 ]
 
