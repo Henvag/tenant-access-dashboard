@@ -17,6 +17,7 @@ Only these exact addresses (see `wrangler.toml`):
 | `/no/guider`, `/no/guider/<slug>` | Norwegian guides and their list (frontend/src/guides.ts) |
 | `/billing/plans` | The public price list the front page shows |
 | `/robots.txt`, `/sitemap.xml` | For search engines, so Google never gets a 503 from a sleeping Render |
+| `/favicon.ico`, `/favicon.svg`, `/icon-192.png`, `/apple-touch-icon.png` | The site icon, so Google's search results get the real logo instead of a 503 |
 | `/assets/*` | Scripts, styles, fonts and images (videos are passed to Render) |
 
 Everything else, including sign-in (`/auth/*`), the OIDC provider (`/oauth/*`,
