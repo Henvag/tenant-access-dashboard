@@ -10,6 +10,8 @@ is the short version of how it is protected and what is still open. Detail lives
    explicit `tenant_id` filters in code, a database role that cannot skip RLS, and a
    start-up check that refuses to run otherwise. Tested by `test_rls.py` and
    `test_pentest_isolation.py`.
+   A few tables with a `tenant_id` are left without RLS on purpose; see
+   [Tables without RLS](#tables-without-rls).
 2. **Only the real owner of an email gets in.** Only verified emails from Google and
    Microsoft. Microsoft work accounts need the `xms_edov` claim. Accounts are never linked
    across providers by email (blocks "nOAuth" takeover).
@@ -25,6 +27,27 @@ is the short version of how it is protected and what is still open. Detail lives
    webhook secrets) are encrypted with `DATA_ENCRYPTION_KEY`.
 7. **The public demo cannot leak or be changed.** Every write from a demo session gets
    `403 demo_read_only`.
+
+## Tables without RLS
+
+Checked 2026-12-04. Every table with a `tenant_id` is under forced RLS except these.
+`test_every_tenant_table_has_forced_rls` in `test_rls.py` fails if a new table is added
+without RLS and without a line here. Every API query on these tables filters on
+`tenant_id` in code.
+
+| Table | Why no RLS |
+| --- | --- |
+| `company_invite_tokens` | The public invite link is looked up by token before the company is known. The token is the whole row. |
+| `partner_invites` | Sign-in matches open invites by verified email before the company is known, then accepts invites for several companies in one transaction. |
+| `tenant_domains` | Sign-in maps an email domain to its company. |
+| `identity_memberships` | Sign-in and the company switcher read which companies an identity may enter. No names or emails. |
+| `oauth_client_lookup` | Public `client_id` to company index, read first on every app sign-in. No secrets. |
+| `webhook_outbox`, `provision_outbox` | The background workers find due work without a company, then update rows for several companies in one transaction. Only ids, due times and the last error. |
+
+Tables without a `tenant_id` are shared by all companies and have nothing to scope:
+`tenants` (read by domain and id at sign-in), `signing_keys` (the OIDC token key, one
+for everyone), `mcp_clients` (MCP clients registered once for all companies) and
+`alembic_version`.
 
 ## AI and MCP rules
 
@@ -72,7 +95,8 @@ them in step with what the code does.
 
 ## Before you merge something security-related
 
-- Does it add a table? It needs RLS and a `tenant_id` filter.
+- Does it add a table? It needs RLS and a `tenant_id` filter. If it must be read before
+  the company is known, add it to [Tables without RLS](#tables-without-rls) with a reason.
 - Does it call an address an admin typed? Use `safe_http`.
 - Does it show text people wrote to a model? Clean it.
 - Does it store a secret? Hash it if you only compare it, encrypt it if you must use it.
