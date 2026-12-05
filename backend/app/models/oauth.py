@@ -45,6 +45,7 @@ class SamlCertificate(Base):
     """Key pair and self-signed certificate a company's SAML responses are signed with.
 
     One per company (tenant_id). Rows with tenant_id NULL are the retired global one.
+    Under FORCE RLS (migration 034): read and write only after the company's scope is set.
     """
 
     __tablename__ = "saml_certificates"

@@ -57,6 +57,11 @@ Format: **date, decision.** Why. (Link if there is one.)
 - **2026-11-29, company domain claiming stays as is.** First verified person on a domain
   owns it, even with a personal account on a work address. Requiring managed accounts
   would block small firms. "Company accounts only" stays optional.
+- **2026-12-04, RLS on SAML certificates; seven company tables stay without RLS.** The
+  SAML keys are private keys and are only used after the company is known, so they got
+  forced RLS (migration 034). Invite, domain, membership, client lookup and outbox tables
+  are read before a company is known or by workers across companies, so they rely on
+  `tenant_id` filters instead. List and reasons: [5. Security](05-security.md#tables-without-rls).
 - **2026-11-29, load test later, on a separate Render copy,** never on production, after
   Render is paid.
 
