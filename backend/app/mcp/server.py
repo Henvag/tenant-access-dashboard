@@ -11,16 +11,16 @@ scoped to the token's tenant before anything else is read). Read tools write an
 ``ai_tool_used`` audit event. ``deactivate_user`` never acts on its own: it makes a
 pending request that an admin approves in the dashboard (app/ai_tools/requests.py).
 Every tool result passes through app/mcp/safe.py, since names, emails and audit
-details can carry text meant to steer the model.
+details can carry text meant to steer the model. The closer-look read tools are in
+app/mcp/review.py and the prompts in app/mcp/prompts.py.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC, date, datetime, time
+from datetime import date, datetime, time
 from typing import Any, Awaitable, Callable
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
@@ -31,6 +31,9 @@ from sqlalchemy.orm import selectinload
 from app.ai_tools.requests import REQUEST_HOURS, ask_to_deactivate
 from app.ai_tools.tokens import ToolCaller, authenticate
 from app.config import settings
+from app.mcp.common import LOCAL_TZ, ParamsError, ToolError, local_time, str_arg
+from app.mcp import review
+from app.mcp.prompts import get_prompt, prompts_for
 from app.mcp.safe import clean
 from app.mcp.oauth import www_authenticate
 from app.auth.audit import record_admin_event
@@ -45,7 +48,7 @@ logger = logging.getLogger("app.mcp")
 router = APIRouter(tags=["mcp"])
 
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
-SERVER_INFO = {"name": "tenant-access", "title": "Tenant Access", "version": "1.0.0"}
+SERVER_INFO = {"name": "tenant-access", "title": "Tenant Access", "version": "1.1.0"}
 INSTRUCTIONS = (
     "Tenant Access is the sign-in and access control for one company's tools. "
     "These tools act as the admin who made the access token, in that company only. "
@@ -54,9 +57,11 @@ INSTRUCTIONS = (
     "Before deactivating a person, say who it is and get the user's confirmation. "
     "Each company chooses how deactivate_user works: by default it only asks, and an admin "
     "must approve it in the Tenant Access dashboard; if the company has turned approval off, "
-    "it deactivates at once. The result's status says which happened."
+    "it deactivates at once. The result's status says which happened. "
+    "Use get_person to see one person's apps and accounts, access_review for a review of "
+    "who has access, and offboarding_status to check that a deactivated person is out "
+    "of every app."
 )
-LOCAL_TZ = ZoneInfo("Europe/Oslo")
 PEOPLE_LIMIT = 500
 AUDIT_DEFAULT = 50
 AUDIT_MAX = 200
@@ -71,20 +76,8 @@ METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
 
 
-class ToolError(Exception):
-    """A tool ran but could not do what was asked. Shown to the model, not a protocol error."""
-
-
-class ParamsError(Exception):
-    pass
-
-
-def _time(value: datetime | None) -> str | None:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=UTC)
-    return value.astimezone(LOCAL_TZ).isoformat(timespec="seconds")
+_time = local_time
+_str_arg = str_arg
 
 
 # ---------- tools ----------
@@ -190,11 +183,29 @@ TOOLS: list[dict[str, Any]] = [
         "write": True,
     },
 ]
+_REVIEW = {tool["name"]: tool for tool in review.TOOLS}
+# Order shown in tools/list and in the dashboard's tool picker.
+_BASE = {tool["name"]: tool for tool in TOOLS}
+TOOLS = [
+    _BASE["list_people"],
+    _REVIEW["get_person"],
+    _BASE["list_apps"],
+    _REVIEW["access_review"],
+    _BASE["read_audit_log"],
+    _REVIEW["check_audit_chain"],
+    _REVIEW["offboarding_status"],
+    _REVIEW["list_my_requests"],
+    _BASE["deactivate_user"],
+]
 _BY_NAME = {tool["name"]: tool for tool in TOOLS}
 
 
 TOOL_NAMES = [tool["name"] for tool in TOOLS]
 WRITE_TOOLS = {tool["name"] for tool in TOOLS if tool.get("write")}
+# Write tools added after a token was made are not switched on for it by itself:
+# a token with no tool list ("all tools") still needs these named on its list.
+# deactivate_user predates the rule and stays part of "all tools".
+OPT_IN_TOOLS = WRITE_TOOLS - {"deactivate_user"}
 
 
 def allowed(caller: ToolCaller, name: str) -> bool:
@@ -202,26 +213,14 @@ def allowed(caller: ToolCaller, name: str) -> bool:
     if name in WRITE_TOOLS and not caller.token.can_write:
         return False
     limit = caller.token.allowed_tools
-    return limit is None or name in limit
+    if limit is None:
+        return name not in OPT_IN_TOOLS
+    return name in limit
 
 
 def tools_for(caller: ToolCaller) -> list[dict[str, Any]]:
     visible = [t for t in TOOLS if allowed(caller, t["name"])]
     return [{k: v for k, v in t.items() if k != "write"} for t in visible]
-
-
-def _str_arg(args: dict, name: str, *, required: bool = False, max_len: int = 320) -> str | None:
-    value = args.get(name)
-    if value is None:
-        if required:
-            raise ParamsError(f"{name} is required")
-        return None
-    if not isinstance(value, str):
-        raise ParamsError(f"{name} must be a string")
-    value = value.strip()
-    if required and not value:
-        raise ParamsError(f"{name} is required")
-    return value[:max_len] or None
 
 
 async def _owner_id(db: AsyncSession, caller: ToolCaller):
@@ -444,6 +443,7 @@ HANDLERS: dict[str, Handler] = {
     "list_apps": list_apps,
     "read_audit_log": read_audit_log,
     "deactivate_user": deactivate_user,
+    **review.HANDLERS,
 }
 
 
@@ -562,7 +562,10 @@ async def mcp_post(request: Request, db: AsyncSession = Depends(get_db)) -> Resp
             msg_id,
             {
                 "protocolVersion": asked if asked in SUPPORTED_VERSIONS else SUPPORTED_VERSIONS[0],
-                "capabilities": {"tools": {"listChanged": False}},
+                "capabilities": {
+                    "tools": {"listChanged": False},
+                    "prompts": {"listChanged": False},
+                },
                 "serverInfo": SERVER_INFO,
                 "instructions": INSTRUCTIONS,
             },
@@ -575,6 +578,20 @@ async def mcp_post(request: Request, db: AsyncSession = Depends(get_db)) -> Resp
         return _rpc_result(msg_id, {"tools": tools_for(caller)})
     if method == "tools/call":
         return await _call_tool(db, caller, msg_id, params, request)
+    if method == "prompts/list":
+        await db.commit()
+        return _rpc_result(msg_id, {"prompts": prompts_for(lambda name: allowed(caller, name))})
+    if method == "prompts/get":
+        await db.commit()
+        try:
+            prompt = get_prompt(
+                params.get("name"), params.get("arguments"), lambda name: allowed(caller, name)
+            )
+        except ParamsError as exc:
+            return _rpc_error(msg_id, INVALID_PARAMS, str(exc))
+        if prompt is None:
+            return _rpc_error(msg_id, INVALID_PARAMS, f"Unknown prompt: {params.get('name')}")
+        return _rpc_result(msg_id, prompt)
     return _rpc_error(msg_id, METHOD_NOT_FOUND, f"Method not found: {method}")
 
 
