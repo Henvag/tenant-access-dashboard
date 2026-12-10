@@ -60,7 +60,10 @@ const APPS = ["Grafana", "Gitea", "Outline", "BookStack", "Portainer", "Slack"];
 /** The short list beside the sign-in card: the best-known self-hosted apps and one cloud app. */
 const WORKS_WITH = ["Grafana", "Gitea", "Outline", "Slack"];
 
-const FAQ = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+/** The company behind Tenant Access. Also named in the structured data (prerender.tsx). */
+export const MAKER_URL = "https://teknologihjelpen.no";
+
+export const FAQ = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 const MCP_URL = "https://tenantaccess.me/mcp";
 const CLAUDE_LISTING = "https://claude.ai/directory/connectors/tenant-access";
@@ -387,6 +390,7 @@ export default function Landing({
           <a href={pagePath("terms", lang)}>{t("landing.terms")}</a>
           <a href={HELP_MAILTO}>{t("landing.help")}</a>
           {lang === "no" ? <a href={GUIDES_PATH}>Guider</a> : null}
+          <a href={MAKER_URL}>{t("landing.madeBy")}</a>
         </span>
       </footer>
     </main>

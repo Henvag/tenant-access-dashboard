@@ -42,6 +42,7 @@ const en = {
   "landing.dpa": "Data processing agreement",
   "landing.terms": "Terms of service",
   "landing.help": "Help and contact",
+  "landing.madeBy": "Made by Teknologihjelpen in Bergen, Norway",
   "landing.navLabel": "Sections",
   "landing.nav.how": "How it works",
   "landing.nav.apps": "Apps",
@@ -118,6 +119,8 @@ const en = {
   "faq.a8": "Yes. Tenant Access is in Claude's connector directory, so an admin can add it from there and sign in. In ChatGPT, Codex or another MCP client, add the MCP server at tenantaccess.me/mcp. The assistant only sees that admin's company.",
   "faq.q7": "Who can register a company?",
   "faq.a7": "Anyone with a work email on the company's domain, and whoever registers it becomes the owner. Gmail and Outlook addresses get a private workspace that only you can sign in to.",
+  "faq.q9": "Who makes Tenant Access?",
+  "faq.a9": "Teknologihjelpen, a small company in Bergen, Norway (org. no. 829416042). Tenant Access is sign-in and access control for self-hosted tools, at tenantaccess.me. It has no connection to other products named Tenant Access, such as keyless entry for rental homes.",
   "final.title": "Try it on a sample company",
 
   "tabs.label": "Get started",
@@ -951,6 +954,7 @@ const no: Record<TKey, string> = {
   "landing.dpa": "Databehandleravtale",
   "landing.terms": "Vilkår for bruk",
   "landing.help": "Hjelp og kontakt",
+  "landing.madeBy": "Laget av Teknologihjelpen i Bergen",
   "landing.navLabel": "Seksjoner",
   "landing.nav.how": "Slik virker det",
   "landing.nav.apps": "Apper",
@@ -1027,6 +1031,8 @@ const no: Record<TKey, string> = {
   "faq.a8": "Ja. Tenant Access ligger i Claude sin tilkoblingskatalog, så en administrator kan legge den til derfra og logge inn. I ChatGPT, Codex eller en annen MCP-klient legger du til MCP-serveren på tenantaccess.me/mcp. Assistenten ser bare selskapet til den administratoren.",
   "faq.q7": "Hvem kan registrere et selskap?",
   "faq.a7": "Alle med en jobb-e-post på selskapets domene, og den som registrerer det, blir eier. Gmail- og Outlook-adresser får et privat arbeidsområde som bare du kan logge inn i.",
+  "faq.q9": "Hvem lager Tenant Access?",
+  "faq.a9": "Teknologihjelpen, et lite selskap i Bergen (org.nr. 829416042). Tenant Access er innlogging og tilgangsstyring for verktøy dere drifter selv, på tenantaccess.me. Det har ingen tilknytning til andre produkter som heter Tenant Access, som nøkkelfri adgang til utleieboliger.",
   "final.title": "Prøv det på et eksempelselskap",
 
   "tabs.label": "Kom i gang",

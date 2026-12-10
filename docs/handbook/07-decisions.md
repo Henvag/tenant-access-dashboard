@@ -72,6 +72,13 @@ Format: **date, decision.** Why. (Link if there is one.)
 - **2026-11-26, paid ads are premature** until there are paying customers. SEO first.
 - **2026-11-27, Norwegian pages get their own addresses** (`/no`, `/personvern`...) so
   Google indexes them, and the landing is prerendered.
+- **2026-12-10, say plainly which "Tenant Access" this is.** Other products share the name
+  (keyless entry for rental homes, a property-management feature), and AI assistants and
+  search mixed them up. The front pages carry schema.org JSON-LD (Teknologihjelpen as the
+  maker, the app, the site and the FAQ; `structuredData` in `frontend/src/prerender.tsx`),
+  a "Who makes Tenant Access?" FAQ answer and a footer link to teknologihjelpen.no. Keep
+  the JSON-LD free of anything that changes per response, or the edge Worker re-stores
+  the page on every fetch. Henrik agreed to name Teknologihjelpen and Bergen.
 
 ## Design and writing
 

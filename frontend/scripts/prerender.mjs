@@ -2,6 +2,8 @@
 // visitors get the full page at once, before any script runs or the server answers.
 // Runs after `vite build` and `vite build --ssr src/prerender.tsx --outDir dist-ssr`.
 //
+// The front pages also get schema.org JSON-LD (structuredData in src/prerender.tsx).
+//
 // Writes, next to dist/index.html (which it replaces with the English front page):
 //   dist/no/index.html          Norwegian front page        /no
 //   dist/privacy/index.html     privacy, English            /privacy
@@ -22,6 +24,7 @@ const dist = join(root, "dist");
 
 const {
   renderPage,
+  structuredData,
   pageTitle,
   pageDescription,
   previewDescription,
@@ -51,6 +54,10 @@ function setMeta(html, attr, name, content) {
   return html.replace(pattern, tag);
 }
 
+// "<" is escaped so no text in the data can close the script tag early.
+const jsonLd = (data) =>
+  `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
+
 function build(page, lang) {
   let html = template;
   html = html.replace(/<html lang="[^"]*">/, `<html lang="${HTML_LANG[lang]}">`);
@@ -72,6 +79,7 @@ function build(page, lang) {
     extra.push(
       `<meta property="og:locale:alternate" content="${OG_LOCALE[lang === "en" ? "no" : "en"]}" />`,
     );
+    if (page === "home") extra.push(jsonLd(structuredData(lang)));
   }
   html = html.replace("  </head>", `    ${extra.join("\n    ")}\n  </head>`);
 
