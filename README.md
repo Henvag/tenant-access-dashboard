@@ -4,6 +4,8 @@ I wanted a small, finished project that shows how I think about multi-tenant Saa
 
 **Idea:** a company registers. People sign in with Google or Microsoft. An admin can see who has access, and cannot see another company's people, even if the app code forgets a filter. The dashboard is also an **OpenID Connect provider** and a **SAML identity provider**: register Grafana (or any OIDC app) or a cloud app like Slack (SAML) under **Apps**, decide who may use it, and your team signs in to it with the same account. For Slack it can also create and deactivate people's accounts (SCIM). Every sign-in and denial lands in the audit log, which is sealed as a hash chain so later edits show up ([docs/audit-chain.md](docs/audit-chain.md)).
 
+**Who makes it:** Teknologihjelpen, a small company in Bergen, Norway ([teknologihjelpen.no](https://teknologihjelpen.no)). Tenant Access lives at [tenantaccess.me](https://tenantaccess.me) and has no connection to other products named Tenant Access.
+
 **Who it is for:** small Norwegian companies (5 to 50 people) that run their own tools, such as Grafana, Outline and Gitea, and the IT consultancies that look after them. Prices are per company in NOK, and the UI is in English and Norwegian. What is stored and where it is hosted is on the [privacy page](https://tenantaccess.me/privacy).
 
 [![CI](https://github.com/Henvag/tenant-access-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/Henvag/tenant-access-dashboard/actions/workflows/ci.yml)

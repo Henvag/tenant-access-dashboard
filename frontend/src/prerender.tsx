@@ -4,7 +4,7 @@ import DpaPage, { DPA_COPY } from "./DpaPage";
 import GuidePage from "./GuidePage";
 import { Guide } from "./guides";
 import { Lang, LanguageProvider, pageTitle, translate } from "./i18n";
-import Landing from "./Landing";
+import Landing, { FAQ, MAKER_URL } from "./Landing";
 import NotFoundPage from "./NotFoundPage";
 import PrivacyPage, { PRIVACY_COPY } from "./PrivacyPage";
 import { PageId } from "./routes";
@@ -67,3 +67,66 @@ export function renderGuide(guide: Guide | null): string {
   );
 }
 
+
+const ORIGIN = "https://tenantaccess.me";
+
+/**
+ * schema.org facts for the front page, written into a JSON-LD script tag by
+ * scripts/prerender.mjs. They tell search engines and AI assistants which "Tenant
+ * Access" this is and who makes it (other products share the name). Everything here
+ * is fixed at build time: a value that changed per response would make the edge
+ * Worker store a new copy on every fetch (docs/handbook/04-runbooks.md).
+ */
+export function structuredData(lang: Lang): object {
+  const t = (key: string) => translate(lang, key as "faq.q1");
+  const inLanguage = lang === "no" ? "nb" : "en";
+  const maker = {
+    "@type": "Organization",
+    "@id": `${MAKER_URL}/#organization`,
+    name: "Teknologihjelpen",
+    url: MAKER_URL,
+    logo: `${MAKER_URL}/bilder/logo/teknologihjelpen-logo-512.png`,
+    email: "post@teknologihjelpen.no",
+    taxID: "829416042",
+    address: { "@type": "PostalAddress", addressLocality: "Bergen", addressCountry: "NO" },
+    sameAs: ["https://virksomhet.brreg.no/nb/oppslag/enheter/829416042"],
+  };
+  const app = {
+    "@type": "SoftwareApplication",
+    "@id": `${ORIGIN}/#software`,
+    name: "Tenant Access",
+    url: `${ORIGIN}/`,
+    description: pageDescription("home", lang),
+    applicationCategory: "SecurityApplication",
+    operatingSystem: "Web",
+    inLanguage: ["en", "nb"],
+    image: `${ORIGIN}/og-image.png`,
+    publisher: { "@id": maker["@id"] },
+    offers: { "@type": "Offer", name: "Free", price: "0", priceCurrency: "NOK" },
+    sameAs: [
+      "https://github.com/Henvag/tenant-access-dashboard",
+      "https://claude.ai/directory/connectors/tenant-access",
+    ],
+  };
+  const site = {
+    "@type": "WebSite",
+    "@id": `${ORIGIN}/#website`,
+    name: "Tenant Access",
+    url: `${ORIGIN}/`,
+    inLanguage: ["en", "nb"],
+    publisher: { "@id": maker["@id"] },
+  };
+  const faq = {
+    "@type": "FAQPage",
+    inLanguage,
+    mainEntity: FAQ.map((n) => ({
+      "@type": "Question",
+      name: t(`faq.q${n}`),
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: n === 2 ? t("feature.apps.body") : t(`faq.a${n}`),
+      },
+    })),
+  };
+  return { "@context": "https://schema.org", "@graph": [maker, app, site, faq] };
+}
