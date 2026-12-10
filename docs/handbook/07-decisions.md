@@ -79,6 +79,11 @@ Format: **date, decision.** Why. (Link if there is one.)
   a "Who makes Tenant Access?" FAQ answer and a footer link to teknologihjelpen.no. Keep
   the JSON-LD free of anything that changes per response, or the edge Worker re-stores
   the page on every fetch. Henrik agreed to name Teknologihjelpen and Bergen.
+- **2026-12-10, Cloudflare Crawler Hints on, AI crawlers allowed.** Crawler Hints sends
+  IndexNow pings so Bing (which ChatGPT search and Copilot use) hears about changed pages;
+  Bingbot had made 0 requests in the 7 days before. In AI Crawl Control, keep every
+  crawler allowed and leave "Block AI bots" off. Markdown for Agents (Pro plan) and
+  Search for Agents (beta) are not needed for a site this size.
 
 ## Design and writing
 
