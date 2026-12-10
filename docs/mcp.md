@@ -19,11 +19,26 @@ A token looks like `ta_<tenant id>_<secret>`. The tenant part is not secret: the
 | Tool | Access | What it does |
 | --- | --- | --- |
 | `list_people` | read | Email, name, role, active or deactivated, last sign-in. Optional `search` and `status`. |
+| `get_person` | read | One person by `email`: role, status, last sign-in, the apps they can open and why, their accounts in connected apps, an open deactivation request, their 10 latest audit events. |
 | `list_apps` | read | Apps that sign in through Tenant Access, who may open them, on or off. |
+| `access_review` | read | Everyone with admin rights, active people with no sign-in for `inactive_days` (default 30) and how many apps they can open, deactivated people with an account still open in a connected app, app access waiting for people who never joined, and the connected AI tools. |
 | `read_audit_log` | read | Recent audit events within the plan's retention. Optional `limit`, `since`, `event_type`, `email`. |
+| `check_audit_chain` | read | Walks the audit hash chain, like **Check for changes** on the Audit page. Says whether an event was changed or removed. |
+| `offboarding_status` | read | For a deactivated person (`email`): when and by whom, the result in each app (signed out, suspended, failed, no sign-out), their app accounts, AI tools left, and `check_by_hand`. |
+| `list_my_requests` | read | Requests the token's admin made through any AI tool, newest first, with status pending, approved, rejected or expired. Optional `status`, `limit`. |
 | `deactivate_user` | read and write | Asks to deactivate a person. Nothing happens until an admin approves it under **AI tools** in the dashboard (requests run out after 24 hours). Once approved it is the same as switching a person off in People: blocks sign-in, ends app sessions where supported, deactivates connected app accounts, revokes their AI tool tokens. Calling it again for the same person returns the open request. |
 
 Times are Norwegian time (Europe/Oslo), as ISO 8601 with the offset.
+
+## Prompts
+
+Ready-made tasks a client can offer, such as a slash command in Claude. They are only text for the model and use the tools above, with the same limits and approval. A prompt is listed only when the token may use every tool it needs.
+
+| Prompt | Arguments | What it asks the model to do |
+| --- | --- | --- |
+| `offboard_person` | `email` | Look the person up, confirm with you, call `deactivate_user`, then report `offboarding_status`. Needs a read and write token. |
+| `access_review` | `inactive_days` (optional) | Run `access_review` and write a short report with what to clean up, without changing anything. |
+| `security_check` | none | Check the audit chain, group this week's failed sign-ins, list requests still waiting. |
 
 ## Audit
 
@@ -38,6 +53,8 @@ Times are Norwegian time (Europe/Oslo), as ISO 8601 with the offset.
 - A company can turn approval off under **AI tools** ("Require approval for AI deactivations"). It is on by default, only a person signed in to the dashboard can change it (no MCP tool can), turning it off asks for confirmation, and each change writes `ai_approval_changed`. With approval off, `deactivate_user` deactivates at once (status `deactivated`) and writes the usual `user_disabled` with `via`.
 - The AI tools page lists only requests still waiting (five at a time, then "Show more"), with **Approve all** and **Reject all**. Decided requests are in the audit log. Approve all skips any request the approving admin may not approve and reports it.
 - Tool output is cleaned before the model sees it (`app/mcp/safe.py`): names, emails and audit details can carry text written to steer an AI, so control and invisible characters are removed, line breaks become spaces, strings are cut at 320 characters, and nested details keep only plain keys. Failed sign-ins are marked `email_verified: false`.
+- A write tool added later is not switched on for existing tokens by itself. A token set to "all tools" covers every read tool and `deactivate_user`; any newer write tool has to be ticked under **Tools** on the token's row.
+- Never over MCP: role changes, tokens, the approval setting, domains, webhooks, billing or deleting anything. Those stay in the dashboard.
 - Each token or signed-in connection can be limited to some tools (**Tools** on its row under AI tools, or "Only allow some tools" when making a token). A tool it may not use is hidden from `tools/list` and refused if called. Changes write `ai_tool_changed`. Reconnecting a signed-in tool starts it with all tools again.
 - Tool arguments are not logged. The audit log keeps the tool name and the token name.
 

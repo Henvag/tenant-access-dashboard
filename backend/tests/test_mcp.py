@@ -32,6 +32,12 @@ from app.oauth import keys, logout
 
 
 
+READ_TOOLS = {
+    "list_people", "get_person", "list_apps", "access_review", "read_audit_log",
+    "check_audit_chain", "offboarding_status", "list_my_requests",
+}
+
+
 def _cookie(user: User) -> dict[str, str]:
     payload = {"user_id": str(user.id), "tenant_id": str(user.tenant_id), "role": user.role.value}
     data = base64.b64encode(json.dumps(payload).encode())
@@ -171,7 +177,10 @@ async def test_handshake_and_read_tools(app_session_factory, client: AsyncClient
     assert init.status_code == 200
     result = init.json()["result"]
     assert result["protocolVersion"] == "2025-06-18"
-    assert result["capabilities"] == {"tools": {"listChanged": False}}
+    assert result["capabilities"] == {
+        "tools": {"listChanged": False},
+        "prompts": {"listChanged": False},
+    }
 
     note = await client.post(
         "/mcp",
@@ -182,7 +191,7 @@ async def test_handshake_and_read_tools(app_session_factory, client: AsyncClient
 
     listed = (await _call(client, token, "tools/list")).json()["result"]["tools"]
     # A read-only token does not see the write tool.
-    assert {t["name"] for t in listed} == {"list_people", "list_apps", "read_audit_log"}
+    assert {t["name"] for t in listed} == READ_TOOLS
 
     people = (await _tool(client, token, "list_people"))["result"]
     assert people["isError"] is False
@@ -481,7 +490,7 @@ async def test_token_tool_limits(app_session_factory, client: AsyncClient) -> No
     )
     assert changed.status_code == 200, changed.text
     listed = (await _call(client, token, "tools/list")).json()["result"]["tools"]
-    assert {t["name"] for t in listed} == {"list_people", "list_apps", "read_audit_log", "deactivate_user"}
+    assert {t["name"] for t in listed} == READ_TOOLS | {"deactivate_user"}
     events = await _events(app_session_factory, tenant, AuditEventType.ai_tool_changed)
     assert events[0].details == {"name": "Auditor", "tools": "all"}
 

@@ -53,6 +53,11 @@ for everyone), `mcp_clients` (MCP clients registered once for all companies) and
 
 - An MCP token or OAuth grant belongs to one company and acts as the admin who made it.
 - Read-only or read and write, and each token can be limited to certain tools.
+- A write tool added later is not switched on for existing tokens by itself: a token
+  set to "all tools" needs it named (`OPT_IN_TOOLS` in `app/mcp/server.py`). Only
+  `deactivate_user` is part of "all tools". Read tools are added to "all tools".
+- Never over MCP: role changes, tokens, the approval setting, domains, webhooks,
+  billing, deleting anything.
 - `deactivate_user` over MCP only creates a request. An admin approves it under AI tools
   (expires after 24 hours). Only the owner can turn approval off; it is on by default.
 - Everything a tool returns is cleaned (`app/mcp/safe.py`) because names, emails and audit

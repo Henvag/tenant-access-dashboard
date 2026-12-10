@@ -165,14 +165,20 @@ The dashboard serves a remote [Model Context Protocol](https://modelcontextproto
 | Tool | Access | What it does |
 | --- | --- | --- |
 | `list_people` | read | People in the company, their role, status and last sign-in |
+| `get_person` | read | One person: their apps and why, accounts in connected apps, open requests, latest events |
 | `list_apps` | read | Connected apps and who may open each one |
+| `access_review` | read | Admins, inactive people with access, deactivated people with accounts left open, AI tools |
 | `read_audit_log` | read | Recent audit events, filtered by time or type |
+| `check_audit_chain` | read | Checks that no audit event was changed or removed |
+| `offboarding_status` | read | What happened in each app when a person was deactivated, and what to check by hand |
+| `list_my_requests` | read | The admin's AI requests and whether each is waiting, approved, rejected or expired |
 | `deactivate_user` | write | Asks to deactivate a person everywhere; runs when an admin approves it under AI tools |
 
 - **Sign-in:** OAuth (authorization code with PKCE) and dynamic client registration (RFC 7591), discovered via RFC 9728 and RFC 8414 metadata. Only admins can approve the consent page, and they pick read-only or read and write. Access tokens last an hour, refresh tokens rotate.
 - **Tokens instead:** admins can also make a scoped token under **AI tools** for clients without OAuth, such as Claude Code or Codex in a terminal.
 - **Isolation:** every token carries its company, so the same row-level security applies as in the dashboard. A tool call can never reach another company.
 - **Audit:** connecting, revoking and every tool call land in the audit log.
+- **Prompts:** `offboard_person`, `access_review` and `security_check` show up as ready-made tasks (slash commands in Claude). They only use the tools above.
 
 Setup for Claude, Claude Code and Codex: [docs/mcp.md](docs/mcp.md).
 
