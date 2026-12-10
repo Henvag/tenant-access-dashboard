@@ -39,6 +39,9 @@ const CRAWLER_FILES = new Set([
   "/sitemap.xml",
   "/favicon.ico",
   "/favicon.svg",
+  "/icon.svg",
+  "/icon-48.png",
+  "/icon-96.png",
   "/icon-192.png",
   "/apple-touch-icon.png",
 ]);
