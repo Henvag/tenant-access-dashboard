@@ -203,12 +203,18 @@ class FakeApps:
         self.email = email
         self.calls: list[str] = []
         self.reject_key = False
+        # As a read-only Gitea token or a limited Outline key: reads work, changes don't.
+        self.read_only_key = False
+        # An admin suspended the person in the app before we were asked to.
+        self.suspended = False
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         host, path = request.url.host, request.url.path
         self.calls.append(f"{request.method} {host}{path}")
         if self.reject_key:
             return httpx.Response(401, json={"message": "invalid"})
+        if self.read_only_key and (path == "/api/users.suspend" or request.method == "PATCH"):
+            return httpx.Response(403, json={"message": "scope"})
         if host == "grafana.example":
             if path == "/api/users":
                 return httpx.Response(200, json=[])
@@ -220,13 +226,24 @@ class FakeApps:
             if path == "/api/auth.info":
                 return httpx.Response(200, json={"data": {"user": {"role": "admin"}}})
             if path == "/api/users.list":
-                return httpx.Response(200, json={"data": [{"id": "o-1", "email": self.email}]})
+                user = {"id": "o-1", "email": self.email, "isSuspended": self.suspended}
+                return httpx.Response(200, json={"data": [user]})
+            if path == "/api/users.suspend" and json.loads(request.content)["id"] != "o-1":
+                return httpx.Response(404, json={"error": "not_found"})
             if path in ("/api/users.suspend", "/api/users.activate"):
                 return httpx.Response(200, json={"data": {}})
         if host == "gitea.example":
             if path == "/api/v1/admin/users" and request.method == "GET":
                 page = request.url.params.get("page", "1")
-                users = [{"login": "anna", "email": self.email, "source_id": 2, "login_name": "anna"}]
+                users = [
+                    {
+                        "login": "anna",
+                        "email": self.email,
+                        "source_id": 2,
+                        "login_name": "anna",
+                        "prohibit_login": self.suspended,
+                    }
+                ]
                 return httpx.Response(200, json=users if page == "1" else [])
             if path == "/api/v1/admin/users/anna":
                 self.calls.append(f"BODY {request.content.decode()}")
@@ -282,6 +299,57 @@ async def test_saving_a_signout_key_checks_it_first(app_session_factory, client,
 
     cleared = await client.delete(f"/apps/{grafana_id}/signout", cookies=_cookie(owner))
     assert cleared.json()["signout_kind"] is None
+
+
+@pytest.mark.parametrize("name", ["Outline", "Gitea"])
+async def test_a_key_that_cannot_change_users_is_refused(
+    app_session_factory, client, fake_apps, name
+):
+    tenant, owner, _anna = await _seed(app_session_factory)
+    app_id = await _app_id(app_session_factory, tenant, name)
+    body = {"kind": name.lower(), "base_url": f"https://{name.lower()}.example", "secret": "k"}
+
+    fake_apps.read_only_key = True
+    rejected = await client.put(f"/apps/{app_id}/signout", json=body, cookies=_cookie(owner))
+    assert rejected.status_code == 400
+    assert rejected.json()["detail"] == "signout_key_read_only"
+
+    fake_apps.read_only_key = False
+    saved = await client.put(f"/apps/{app_id}/signout", json=body, cookies=_cookie(owner))
+    assert saved.status_code == 200
+
+
+async def test_enable_leaves_a_suspension_made_in_the_app(
+    app_session_factory, client, fake_apps, sent_logouts
+):
+    tenant, owner, anna = await _seed(app_session_factory)
+    fake_apps.email = anna.email
+    for name in ("Outline", "Gitea"):
+        app_id = await _app_id(app_session_factory, tenant, name)
+        body = {"kind": name.lower(), "base_url": f"https://{name.lower()}.example", "secret": "k"}
+        saved = await client.put(f"/apps/{app_id}/signout", json=body, cookies=_cookie(owner))
+        assert saved.status_code == 200, saved.text
+
+    fake_apps.suspended = True
+    fake_apps.calls.clear()
+    for disabled in (True, False):
+        response = await client.patch(
+            f"/users/{anna.id}", json={"disabled": disabled}, cookies=_cookie(owner)
+        )
+        assert response.status_code == 200
+
+    assert not any("users.suspend" in c or "users.activate" in c for c in fake_apps.calls)
+    assert not any(c.startswith("PATCH") for c in fake_apps.calls)
+    async with app_session_factory() as session:
+        await set_tenant_rls(session, tenant.id)
+        details = await session.scalar(
+            select(AuditEvent.details).where(
+                AuditEvent.tenant_id == tenant.id,
+                AuditEvent.event_type == AuditEventType.user_disabled,
+            )
+        )
+    results = {a["app"]: a["result"] for a in details["apps"]}
+    assert results["Outline"] == results["Gitea"] == "already_suspended"
 
 
 async def test_signout_rejects_private_addresses(app_session_factory, client):

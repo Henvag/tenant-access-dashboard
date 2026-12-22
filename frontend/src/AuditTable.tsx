@@ -84,6 +84,7 @@ function offboardSentence(
   const groups: [OffboardApp["result"], TKey][] = [
     ["logged_out", "audit.loggedOutOf"],
     ["suspended", "audit.suspendedIn"],
+    ["already_suspended", "audit.alreadySuspendedIn"],
     ["restored", "audit.restoredIn"],
     ["no_account", "audit.noAccountIn"],
     ["failed", event.event_type === "user_enabled" ? "audit.restoreFailedIn" : "audit.logoutFailedFor"],
