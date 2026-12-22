@@ -15,7 +15,7 @@ depends on what each app supports.
 | OIDC provider: Gitea, any OIDC app | Yes (catalog template / custom) | Not on a live install |
 | SAML identity provider: Slack, custom | Yes (PR #39) | No, tested with a SAML library only |
 | Slack account provisioning (SCIM) | Yes (PR #37) | No, simulated API only |
-| Zoom account provisioning (Zoom user API) | Yes (PR #PRNUM) | No, simulated API only |
+| Zoom account provisioning (Zoom user API) | Yes (PR #82) | No, simulated API only |
 | Sign-out connectors: Grafana, Outline, Gitea | Yes (PR #32) | No, mocked APIs only |
 | Back-channel logout (OIDC) | Yes | No |
 | Webhooks (Standard Webhooks) | Yes (PR #14) | Tested in CI |
