@@ -220,3 +220,111 @@ def test_plan_follows_the_price_being_paid(monkeypatch) -> None:
     assert stripe_service.plan_from_subscription_items(sub) == "team"
     assert stripe_service.plan_from_subscription_items({"items": {"data": []}}) is None
     assert stripe_service.plan_from_subscription_items({"items": {"data": [{"price": {"id": "other"}}]}}) is None
+
+
+def _enable_vipps(monkeypatch) -> list[dict]:
+    """Vipps on, with Stripe's calls recorded instead of sent."""
+    from types import SimpleNamespace
+
+    import stripe
+
+    monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_x")
+    monkeypatch.setattr(settings, "stripe_vipps_enabled", True)
+    monkeypatch.setattr(settings, "stripe_price_team_annual", "price_team_year")
+    calls: list[dict] = []
+
+    def create(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(url="https://checkout.stripe.test/s")
+
+    monkeypatch.setattr(stripe.checkout.Session, "create", create)
+    monkeypatch.setattr(stripe.Customer, "create", lambda **_: SimpleNamespace(id="cus_1"))
+    return calls
+
+
+async def _send_webhook(client: AsyncClient, monkeypatch, event: dict) -> None:
+    from app.billing import stripe_service
+
+    monkeypatch.setattr(stripe_service, "parse_webhook", lambda payload, sig: event)
+    res = await client.post("/billing/webhook", content=b"{}")
+    assert res.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_vipps_year_is_paid_once_and_renews_without_losing_days(
+    client: AsyncClient,
+    app_session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch,
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    calls = _enable_vipps(monkeypatch)
+    tenant, admin = await _seed(app_session_factory)
+    cookies = {"session": _session_cookie(admin)}
+    body = {"plan": "team", "method": "vipps_annual"}
+
+    async def expires() -> datetime:
+        async with app_session_factory() as session:
+            t = await session.get(Tenant, tenant.id)
+            assert t is not None and t.plan == TenantPlan.team
+            assert t.plan_expires_at is not None
+            return t.plan_expires_at
+
+    def paid(created: datetime, metadata: dict) -> dict:
+        return {
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "mode": "payment",
+                    "payment_status": "paid",
+                    "created": int(created.timestamp()),
+                    "customer": "cus_1",
+                    "metadata": metadata,
+                }
+            },
+        }
+
+    assert (await client.post("/billing/checkout", cookies=cookies, json=body)).status_code == 200
+    first = calls[-1]
+    assert first["mode"] == "payment"
+    assert "vipps" in first["payment_method_types"]
+    assert first["stripe_version"].endswith(".preview")
+    assert "paid_until" not in first["metadata"]
+
+    start = datetime.now(UTC).replace(microsecond=0)
+    event = paid(start, first["metadata"])
+    await _send_webhook(client, monkeypatch, event)
+    assert await expires() == start + timedelta(days=365)
+
+    # Renewing early adds a year on top; Stripe sending the event again adds nothing.
+    assert (await client.post("/billing/checkout", cookies=cookies, json=body)).status_code == 200
+    renewal = paid(start + timedelta(days=300), calls[-1]["metadata"])
+    await _send_webhook(client, monkeypatch, renewal)
+    await _send_webhook(client, monkeypatch, renewal)
+    assert await expires() == start + timedelta(days=730)
+
+
+@pytest.mark.asyncio
+async def test_vipps_refused_while_a_card_subscription_runs(
+    client: AsyncClient,
+    app_session_factory: async_sessionmaker[AsyncSession],
+    monkeypatch,
+) -> None:
+    calls = _enable_vipps(monkeypatch)
+    tenant, admin = await _seed(app_session_factory)
+    async with app_session_factory() as session:
+        await set_tenant_rls(session, tenant.id)
+        t = await session.get(Tenant, tenant.id)
+        assert t is not None
+        t.plan = TenantPlan.team
+        t.stripe_subscription_id = "sub_1"
+        await session.commit()
+
+    res = await client.post(
+        "/billing/checkout",
+        cookies={"session": _session_cookie(admin)},
+        json={"plan": "team", "method": "vipps_annual"},
+    )
+    assert res.status_code == 409
+    assert res.json()["detail"] == "card_subscription_active"
+    assert calls == []

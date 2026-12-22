@@ -18,7 +18,8 @@ depends on what each app supports.
 | Sign-out connectors: Grafana, Outline, Gitea | Yes (PR #32) | No, mocked APIs only |
 | Back-channel logout (OIDC) | Yes | No |
 | Webhooks (Standard Webhooks) | Yes (PR #14) | Tested in CI |
-| Stripe billing | Yes | Yes, subscriptions work |
+| Stripe billing, card | Yes | Yes, subscriptions work |
+| Stripe billing, Vipps for a year | Yes, switched off | No, waiting for Stripe to say if we may use it |
 | MCP server for AI assistants | Yes (PRs #51, #52) | Yes, Claude connector directory |
 | Ask on Cloudflare Workers AI | Yes (PR #43) | Yes |
 
@@ -97,6 +98,8 @@ prepared but not submitted.
 
 ## Billing
 
-Stripe Checkout for card subscriptions, Vipps for annual one-off payments (when enabled).
+Stripe Checkout for card subscriptions. Vipps for annual one-off payments is built but
+switched off: Stripe lists Vipps for sales to consumers only, and our customers are
+companies.
 Webhook at `/billing/webhook`. The plan follows the Stripe subscription's price. See
 [billing.md](../billing.md).

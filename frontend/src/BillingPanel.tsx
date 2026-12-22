@@ -166,7 +166,7 @@ export default function BillingPanel({ isOwner }: Props) {
                   ? t("billing.freePrice")
                   : t("billing.monthlyPrice", { amount: String(plan.price_monthly_nok) })}
               </p>
-              {plan.price_annual_nok != null ? (
+              {plan.price_annual_nok != null && status?.vipps_enabled ? (
                 <p className="hint">{t("billing.annualPrice", { amount: String(plan.price_annual_nok) })}</p>
               ) : null}
               <ul className="billing-features">
@@ -190,7 +190,7 @@ export default function BillingPanel({ isOwner }: Props) {
                     <button
                       type="button"
                       className="btn btn-secondary"
-                      disabled={busy !== null || current}
+                      disabled={busy !== null || (current && !status.plan_expires_at)}
                       onClick={() =>
                         void startCheckout(plan.id as "team" | "business", "vipps_annual")
                       }

@@ -113,6 +113,7 @@ const API_ERROR_KEYS: Record<string, TKey> = {
   seat_limit_reached: "error.seat_limit_reached",
   stripe_unconfigured: "error.stripe_unconfigured",
   vipps_unconfigured: "error.vipps_unconfigured",
+  card_subscription_active: "error.card_subscription_active",
   stripe_price_unconfigured: "error.stripe_price_unconfigured",
   no_stripe_customer: "error.no_stripe_customer",
   load_billing: "error.load_billing",

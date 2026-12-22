@@ -39,7 +39,7 @@ type Copy = {
 export const PRIVACY_COPY: Record<Lang, Copy> = {
   en: {
     title: "Privacy and hosting",
-    updated: "Last updated 28 November 2026.",
+    updated: "Last updated 22 December 2026.",
     lead: "What Tenant Access stores, where it is stored, and who else handles it.",
     back: "Back to Tenant Access",
     operatorTitle: "Who runs Tenant Access",
@@ -70,6 +70,7 @@ export const PRIVACY_COPY: Record<Lang, Copy> = {
       ["Google, Microsoft", "Confirms who you are at sign-in", "When you sign in with them"],
       ["Stripe", "Card and Vipps payments", "Paying companies only"],
       ["Google", "Answers questions in Ask if the company uses its own Gemini key. The question is sent with the same workspace details as above. The company's own agreement with Google applies.", "Only if the company adds its own key"],
+      ["AI tools an admin connects, such as Claude or ChatGPT", "Gets what the admin asks for from the company: people's names, emails, roles and last sign-in, apps, and audit events with IP addresses. The company's own agreement with that provider applies.", "Only if an admin connects one, until it is removed under AI tools"],
     ],
     keepTitle: "How long we keep it",
     keep: "People, apps and audit events stay until the owner deletes them. Your plan decides how far back the audit log shows (14, 90 or 365 days), but older events are not deleted. Switching a person off stops every sign-in at once, and the record stays so the audit log still makes sense.",
@@ -80,7 +81,7 @@ export const PRIVACY_COPY: Record<Lang, Copy> = {
   },
   no: {
     title: "Personvern og drift",
-    updated: "Sist oppdatert 28. november 2026.",
+    updated: "Sist oppdatert 22. desember 2026.",
     lead: "Hva Tenant Access lagrer, hvor det lagres, og hvem andre som behandler det.",
     back: "Tilbake til Tenant Access",
     operatorTitle: "Hvem som driver Tenant Access",
@@ -111,6 +112,7 @@ export const PRIVACY_COPY: Record<Lang, Copy> = {
       ["Google, Microsoft", "Bekrefter hvem du er ved innlogging", "Når du logger inn med dem"],
       ["Stripe", "Kort- og Vipps-betaling", "Bare betalende selskaper"],
       ["Google", "Svarer på spørsmål i Spør hvis selskapet bruker sin egen Gemini-nøkkel. Spørsmålet sendes med de samme opplysningene som over. Selskapets egen avtale med Google gjelder.", "Bare hvis selskapet legger inn sin egen nøkkel"],
+      ["KI-verktøy en administrator kobler til, som Claude eller ChatGPT", "Får det administratoren spør om fra selskapet: navn, e-post, rolle og siste innlogging for personer, apper, og revisjonshendelser med IP-adresser. Selskapets egen avtale med leverandøren gjelder.", "Bare hvis en administrator kobler til et, til det fjernes under KI-verktøy"],
     ],
     keepTitle: "Hvor lenge vi lagrer det",
     keep: "Personer, apper og revisjonshendelser blir liggende til eieren sletter dem. Planen bestemmer hvor langt tilbake revisjonsloggen viser (14, 90 eller 365 dager), men eldre hendelser slettes ikke. Når en person slås av, stoppes all innlogging med en gang, og oppføringen blir liggende slik at revisjonsloggen fortsatt gir mening.",
