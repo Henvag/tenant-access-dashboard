@@ -12,7 +12,7 @@ authentik and Keycloak are open source identity providers that you run on your o
 | Open source | No. The code is public to read, but it is only offered as a hosted service | Yes, with paid enterprise features | Yes |
 | Protocols | OpenID Connect and SAML. Account creation (SCIM) for Slack only | OpenID Connect, SAML, LDAP, SCIM, RADIUS, proxy and more | OpenID Connect, SAML, and LDAP as a source of users |
 | Where accounts live | In your Google or Microsoft accounts. No new passwords | In authentik, or from another source such as Google | In Keycloak, or from another source such as Google |
-| Where data is stored | In Oregon, USA | Where you choose | Where you choose |
+| Where data is stored | In Frankfurt, Germany | Where you choose | Where you choose |
 
 ## Pick authentik or Keycloak when
 

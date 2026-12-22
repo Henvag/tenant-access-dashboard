@@ -54,6 +54,14 @@ const API_ERROR_KEYS: Record<string, TKey> = {
   provision_app_error: "error.provision_app_error",
   provision_rate_limited: "error.provision_rate_limited",
   provision_not_set_up: "error.provision_not_set_up",
+  provision_invite_gone: "error.provision_invite_gone",
+  provision_check_by_hand: "error.provision_check_by_hand",
+  zoom_key_rejected: "error.zoom_key_rejected",
+  zoom_scope_missing: "error.zoom_scope_missing",
+  zoom_email_taken: "error.zoom_email_taken",
+  zoom_user_limit: "error.zoom_user_limit",
+  zoom_admin_account: "error.zoom_admin_account",
+  zoom_upcoming_event: "error.zoom_upcoming_event",
   tenant_exists: "error.tenant_exists",
   name_required: "error.name_required",
   domain_url: "error.domain_url",
@@ -141,9 +149,14 @@ export function messageForDashboardError(code: string, lang: Lang): string {
   return messageForAuthError(code, lang) ?? messageForApiError(code, lang);
 }
 
-export function messageForApiError(codeOrMessage: string, lang: Lang): string {
+/** ``vars`` fills in texts that name something, such as the app in the provisioning errors. */
+export function messageForApiError(
+  codeOrMessage: string,
+  lang: Lang,
+  vars?: Record<string, string>,
+): string {
   const key = API_ERROR_KEYS[codeOrMessage];
-  if (key) return translate(lang, key);
+  if (key) return translate(lang, key, vars);
   const failed = codeOrMessage.match(/^request_failed:(\d+)$/);
   if (failed) {
     return translate(lang, "error.request_failed", { status: failed[1] });

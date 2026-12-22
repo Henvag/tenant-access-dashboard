@@ -176,7 +176,7 @@ export type MyApp = {
 
 export type AppInput = {
   name: string;
-  /** Left out for apps people only get an account in (Slack). */
+  /** Left out for apps people only get an account in (Zoom). */
   redirect_uris?: string[];
   launch_url: string | null;
   backchannel_logout_uri?: string | null;
@@ -205,11 +205,22 @@ export function clearAppSignout(appId: string): Promise<RegisteredApp> {
   return request<RegisteredApp>(`/apps/${appId}/signout`, { method: "DELETE" });
 }
 
-export type ProvisionKind = "slack";
+export type ProvisionKind = "slack" | "zoom";
 
-export type AppAccountStatus = "pending" | "active" | "deactivated" | "none" | "failed";
+/** What each app needs before we can manage its accounts. */
+export type ProvisionInput =
+  | { kind: "slack"; token: string }
+  | { kind: "zoom"; account_id: string; client_id: string; client_secret: string };
 
-/** A person's account in an app we create and deactivate (Slack). */
+export type AppAccountStatus =
+  | "pending"
+  | "invited"
+  | "active"
+  | "deactivated"
+  | "none"
+  | "failed";
+
+/** A person's account in an app we create and deactivate (Slack, Zoom). */
 export type AppAccount = {
   email: string;
   user_id: string | null;
@@ -219,10 +230,10 @@ export type AppAccount = {
   queued: boolean;
 };
 
-/** Save the app's provisioning token. Checked first; then everyone with access is checked. */
+/** Save the app's provisioning keys. Checked first; then everyone with access is checked. */
 export function setAppProvisioning(
   appId: string,
-  input: { kind: ProvisionKind; token: string },
+  input: ProvisionInput,
 ): Promise<RegisteredApp> {
   return request<RegisteredApp>(`/apps/${appId}/provisioning`, {
     method: "PUT",

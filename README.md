@@ -16,7 +16,7 @@ I wanted a small, finished project that shows how I think about multi-tenant Saa
 
 | | URL | Role |
 | --- | --- | --- |
-| **Dashboard** | https://tenantaccess.me | Cloudflare → Render, database on Neon. Free tier cold start can take ~30 s. Fallback: https://tenant-access-dashboard.onrender.com |
+| **Dashboard** | https://tenantaccess.me | Cloudflare → Render, database on Neon. Free tier cold start can take ~30 s. Fallback: https://tenant-access-dashboard-eu.onrender.com |
 | **Grafana** | https://tenant-access-grafana.onrender.com | Demo app that signs in *through* the dashboard (SSO + role mapping) |
 | **Outline** | https://tenant-access-outline.onrender.com | Notion-like wiki, same OIDC provider (second relying party) |
 
@@ -55,7 +55,7 @@ Screenshots are from the read-only demo company.
 1. Open the dashboard, choose **Register company**, name it, and sign in with **Google** or **Microsoft**. The company is created for your verified email domain and you become its owner. A Gmail or Outlook address gets a private workspace instead, since nobody owns those domains.
 2. Colleagues on the same domain just sign in and join as members.
 3. **Overview** is stats and recent activity. **People** is the directory: the company **owner** (first signer) can promote, demote, and disable access; promoted admins can disable members. **Audit** lists sign-ins, failures, and access changes.
-4. **Apps** (admin): register an OIDC or SAML app, pick who can use it (everyone / admins / assigned), and copy the client id and secret (OIDC) or the sign-in URL and certificate (SAML). For Slack, paste a SCIM token too, so accounts are created when you grant access and deactivated when you switch someone off. Everyone gets a **Your apps** launcher on Overview.
+4. **Apps** (admin): register an OIDC or SAML app, pick who can use it (everyone / admins / assigned), and copy the client id and secret (OIDC) or the sign-in URL and certificate (SAML). For Slack, paste a SCIM token too, so accounts are created when you grant access and deactivated when you switch someone off. Zoom works the same way for accounts only, with the keys of a Zoom Server-to-Server OAuth app. Everyone gets a **Your apps** launcher on Overview.
 5. Open Grafana or Outline and choose **Sign in with Tenant Access**. Grafana maps roles (Admin / Editor / Viewer). Outline is the wiki. Try a user who is not assigned; the denial shows up in **Audit**.
 6. Register a second company with an account on another domain and sign in there. You should only see that tenant, including its apps.
 7. **Billing** (owner): Free, Team, and Business, with seat and app limits. Card checkout goes through Stripe.
@@ -318,7 +318,7 @@ Every push runs pytest, a frontend production build, and a Docker build. Render 
    - `https://tenant-access-dashboard.onrender.com/auth/callback`
    - Google origin: `https://tenant-access-dashboard.onrender.com`
 
-4. Set `DATABASE_URL` on the dashboard and Outline services (it's `sync: false` in the blueprint). I use a free [Neon](https://neon.tech) project in the same region (`us-west-2`, next to Render's Oregon). Use Neon's **direct** connection string, not the pooled one: asyncpg's prepared statements don't survive PgBouncer.
+4. Set `DATABASE_URL` on the dashboard and Outline services (it's `sync: false` in the blueprint). I use a free [Neon](https://neon.tech) project in the same region (`eu-central-1`, next to Render's Frankfurt). Use Neon's **direct** connection string, not the pooled one: asyncpg's prepared statements don't survive PgBouncer.
    On the dashboard, `DATABASE_URL` must be a restricted role and the owner goes in `MIGRATION_DATABASE_URL` (see [docs/ops.md](docs/ops.md#database-roles)); otherwise the service won't start.
 
 Fair warning on free: the web service sleeps after 15 minutes idle, so the first request takes ~30 s.

@@ -49,7 +49,8 @@ customer relies on them.
   (tenantaccess.me) is sign-in and access control for self-hosted tools, made by
   Teknologihjelpen in Bergen, Norway."
 - "In Claude's connector directory", never "official" or "verified".
-- Do not promise EU hosting. It is hosted in the USA (Oregon).
+- Hosting: say "stored in Frankfurt, Germany". Do not say that data never leaves the EU:
+  Render, Neon and Cloudflare are American companies.
 - Do not call untested integrations "works with" without saying they are new. See the
   status table in [6. Integrations](06-integrations.md).
 
