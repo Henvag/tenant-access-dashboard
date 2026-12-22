@@ -56,7 +56,7 @@ the old code on the new database:
 
 - Add tables, columns with defaults, and enum values.
 - Rename or drop only in a later release, after nothing uses the old name.
-- Number the file after the last one (`038_...` after `037_ai_request_app`).
+- Number the file after the last one (`039_...` after `038_ended_sessions`).
 - A new tenant table needs RLS turned on and forced, and a policy on `tenant_id`. Copy
   an existing migration. `test_rls.py` checks this for every table with a `tenant_id`.
 - If possible, deploy a migration while you can watch the Render deploy log.

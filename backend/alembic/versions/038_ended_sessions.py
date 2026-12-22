@@ -1,7 +1,7 @@
 """Sessions that were signed out, so that a copy of the cookie stops working too.
 
-Revision ID: 037_ended_sessions
-Revises: 036_audit_retention_export
+Revision ID: 038_ended_sessions
+Revises: 037_ai_request_app
 Create Date: 2026-12-22
 """
 
@@ -10,8 +10,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "037_ended_sessions"
-down_revision: str | None = "036_audit_retention_export"
+revision: str = "038_ended_sessions"
+down_revision: str | None = "037_ai_request_app"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
