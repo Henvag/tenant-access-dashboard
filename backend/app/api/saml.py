@@ -45,6 +45,7 @@ from app.saml.messages import (
     parse_authn_request,
     split_name,
 )
+from app.security_headers import csp_hash
 
 router = APIRouter(prefix="/saml", tags=["saml-provider"])
 
@@ -253,15 +254,24 @@ async def _complete(
     return _post_form(client.saml_acs_url, xml, pending.get("s") or "")
 
 
+_SUBMIT = "document.forms[0].submit()"
+# No form-action: browsers apply it to redirects after the POST too, and the app decides
+# where those go.
+_POST_FORM_POLICY = (
+    f"default-src 'none'; script-src {csp_hash(_SUBMIT)}; base-uri 'none'; frame-ancestors 'none'"
+)
+
+
 def _post_form(acs_url: str, xml: bytes, relay_state: str) -> HTMLResponse:
     fields = f'<input type="hidden" name="SAMLResponse" value="{base64.b64encode(xml).decode()}">'
     if relay_state:
         fields += f'<input type="hidden" name="RelayState" value="{html.escape(relay_state)}">'
     page = (
         "<!doctype html><html><head><meta charset=\"utf-8\"><title>Signing in</title></head>"
-        '<body onload="document.forms[0].submit()">'
+        "<body>"
         f'<form method="post" action="{html.escape(acs_url)}">{fields}'
         "<noscript><p>Your browser has JavaScript turned off.</p>"
-        '<button type="submit">Continue</button></noscript></form></body></html>'
+        '<button type="submit">Continue</button></noscript></form>'
+        f"<script>{_SUBMIT}</script></body></html>"
     )
-    return HTMLResponse(page)
+    return HTMLResponse(page, headers={"Content-Security-Policy": _POST_FORM_POLICY})

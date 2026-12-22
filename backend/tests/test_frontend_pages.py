@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.main import PAGES, mount_frontend
+from app.security_headers import DEFAULT_POLICY, SecurityHeadersMiddleware, csp_hash
 
 
 def _static(tmp_path: Path, *, prerendered: bool = True) -> Path:
@@ -86,6 +87,44 @@ def test_build_without_prerender_still_draws_every_page(tmp_path: Path) -> None:
     assert client.get("/no").text == "home-en"
     assert client.get("/nope").status_code == 404
     assert client.get("/nope").text == "home-en"
+
+
+def _directives(policy: str) -> dict[str, list[str]]:
+    return {name: values for name, *values in (part.split() for part in policy.split(";"))}
+
+
+def test_pages_only_run_our_own_scripts(tmp_path: Path) -> None:
+    static = _static(tmp_path)
+    ours, late = 'location.replace("/no")', "started()"
+    (static / "index.html").write_text(
+        f"<script>{ours}</script>"
+        '<script type="application/ld+json">{"@type": "WebSite"}</script>'
+        '<script type="module" crossorigin src="/assets/app-123.js"></script>'
+    )
+    (static / "404.html").write_text(f'<script type="module">{late}</script>')
+    client = _client(static)
+    client.app.add_middleware(SecurityHeadersMiddleware)
+
+    policies = {client.get(path).headers["content-security-policy"] for path in ["/", "/no", "/nope"]}
+    assert len(policies) == 1  # the same everywhere, so the edge copy can keep it
+    policy = _directives(policies.pop())
+    assert policy["script-src"] == [
+        "'self'",
+        *sorted([csp_hash(ours), csp_hash(late)]),
+        "https://static.cloudflareinsights.com",
+    ]
+    assert policy["object-src"] == policy["frame-ancestors"] == ["'none'"]
+
+    # JSON and files need nothing, so they allow nothing.
+    for path in ["/.well-known/openid-configuration", "/robots.txt"]:
+        assert client.get(path).headers["content-security-policy"] == DEFAULT_POLICY
+
+
+def test_edge_worker_keeps_the_security_headers() -> None:
+    worker = (Path(__file__).resolve().parents[2] / "cloudflare/edge/worker.js").read_text()
+    kept = worker.split("const KEEP_HEADERS = [")[1].split("]")[0]
+    for name in ["content-security-policy", "strict-transport-security", "x-frame-options"]:
+        assert f'"{name}"' in kept
 
 
 def test_every_page_is_listed_everywhere() -> None:
