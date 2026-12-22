@@ -120,7 +120,7 @@ const en = {
   "faq.q7": "Who can register a company?",
   "faq.a7": "Anyone with a work email on the company's domain, and whoever registers it becomes the owner. Gmail and Outlook addresses get a private workspace that only you can sign in to.",
   "faq.q9": "Who makes Tenant Access?",
-  "faq.a9": "Teknologihjelpen, a small company in Bergen, Norway (org. no. 829416042). Tenant Access is sign-in and access control for self-hosted tools, at tenantaccess.me. It has no connection to other products named Tenant Access, such as keyless entry for rental homes.",
+  "faq.a9": "Tenant Access (tenantaccess.me) is sign-in and access control for self-hosted tools, made by Teknologihjelpen in Bergen, Norway (org. no. 829416042). It has no connection to other products named Tenant Access, such as keyless entry for rental homes.",
   "final.title": "Try it on a sample company",
 
   "tabs.label": "Get started",
@@ -1037,7 +1037,7 @@ const no: Record<TKey, string> = {
   "faq.q7": "Hvem kan registrere et selskap?",
   "faq.a7": "Alle med en jobb-e-post på selskapets domene, og den som registrerer det, blir eier. Gmail- og Outlook-adresser får et privat arbeidsområde som bare du kan logge inn i.",
   "faq.q9": "Hvem lager Tenant Access?",
-  "faq.a9": "Teknologihjelpen, et lite selskap i Bergen (org.nr. 829416042). Tenant Access er innlogging og tilgangsstyring for verktøy dere drifter selv, på tenantaccess.me. Det har ingen tilknytning til andre produkter som heter Tenant Access, som nøkkelfri adgang til utleieboliger.",
+  "faq.a9": "Tenant Access (tenantaccess.me) er innlogging og tilgangsstyring for verktøy dere drifter selv, laget av Teknologihjelpen i Bergen (org.nr. 829416042). Det har ingen tilknytning til andre produkter som heter Tenant Access, som nøkkelfri adgang til utleieboliger.",
   "final.title": "Prøv det på et eksempelselskap",
 
   "tabs.label": "Kom i gang",
@@ -1896,7 +1896,7 @@ export function LanguageProvider({ children, initialLang }: ProviderProps) {
 
   useEffect(() => {
     document.documentElement.lang = LOCALES[lang];
-    // Guides (/no/guider) are Norwegian only and set their own title.
+    // Guides and comparisons are in one language only and set their own title.
     if (matchGuide(window.location.pathname)) return;
     const match = matchPage(window.location.pathname);
     document.title = pageTitle(match ? match.page : "notFound", lang);

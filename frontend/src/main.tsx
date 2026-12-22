@@ -21,7 +21,7 @@ import "./styles.css";
 const match = matchPage(window.location.pathname);
 const guideMatch = matchGuide(window.location.pathname);
 const page = guideMatch ? (
-  <GuidePage guide={guideMatch.guide} />
+  <GuidePage {...guideMatch} />
 ) : match ? (
   match.page === "privacy" ? (
     <PrivacyPage />
@@ -38,7 +38,7 @@ const page = guideMatch ? (
 
 const tree = (
   <StrictMode>
-    <LanguageProvider initialLang={guideMatch ? "no" : match?.lang}>{page}</LanguageProvider>
+    <LanguageProvider initialLang={guideMatch ? guideMatch.collection.lang : match?.lang}>{page}</LanguageProvider>
   </StrictMode>
 );
 

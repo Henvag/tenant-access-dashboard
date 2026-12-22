@@ -27,7 +27,8 @@ Per company, in NOK, not per user.
 - Outside admins (an IT firm looking after the company) are free and do not use seats.
 - Ask has a daily question cap per plan (20 / 100 / 300).
 - Source of truth for limits: `backend/app/billing/plans.py`. Keep this table, the
-  landing page and [billing.md](../billing.md) in step with it.
+  landing page, the comparison tables in `frontend/src/compare/` and
+  [billing.md](../billing.md) in step with it.
 
 ## Legal pages
 
@@ -43,6 +44,10 @@ customer relies on them.
 ## How we describe it
 
 - Plain words, no slogans. Say what it does.
+- One sentence says which Tenant Access this is, the same everywhere (FAQ, JSON-LD, README,
+  GitHub description, `llms.txt`, comparison pages, directory listings): "Tenant Access
+  (tenantaccess.me) is sign-in and access control for self-hosted tools, made by
+  Teknologihjelpen in Bergen, Norway."
 - "In Claude's connector directory", never "official" or "verified".
 - Do not promise EU hosting. It is hosted in the USA (Oregon).
 - Do not call untested integrations "works with" without saying they are new. See the

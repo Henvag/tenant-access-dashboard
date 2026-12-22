@@ -57,4 +57,16 @@
   <url>
     <loc>https://tenantaccess.me/no/guider/grafana-innlogging-microsoft-365</loc>
   </url>
+  <url>
+    <loc>https://tenantaccess.me/compare</loc>
+  </url>
+  <url>
+    <loc>https://tenantaccess.me/compare/cloudflare-access</loc>
+  </url>
+  <url>
+    <loc>https://tenantaccess.me/compare/entra-id-free</loc>
+  </url>
+  <url>
+    <loc>https://tenantaccess.me/compare/authentik-keycloak</loc>
+  </url>
 </urlset>

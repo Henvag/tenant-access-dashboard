@@ -173,10 +173,14 @@ PAGES = {
     "databehandleravtale": "databehandleravtale/index.html",
     "terms": "terms/index.html",
     "vilkar": "vilkar/index.html",
-    # Norwegian guides (frontend/src/guides.ts).
+    # Norwegian guides and English comparisons (frontend/src/guides.ts).
     "no/guider": "no/guider/index.html",
     "no/guider/stenge-tilgang-ansatt-slutter": "no/guider/stenge-tilgang-ansatt-slutter/index.html",
     "no/guider/grafana-innlogging-microsoft-365": "no/guider/grafana-innlogging-microsoft-365/index.html",
+    "compare": "compare/index.html",
+    "compare/cloudflare-access": "compare/cloudflare-access/index.html",
+    "compare/entra-id-free": "compare/entra-id-free/index.html",
+    "compare/authentik-keycloak": "compare/authentik-keycloak/index.html",
 }
 
 
