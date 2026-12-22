@@ -4715,7 +4715,16 @@ a.tile:active {
   margin: 0.15rem 0 0;
 }
 
-/* App settings: account provisioning (Slack) */
+/* App settings: account provisioning (Slack, Zoom) */
+.provision-scopes {
+  margin: 0.75rem 0 1rem;
+}
+
+.provision-scope {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0.25rem 0;
+}
+
 .provision-actions {
   display: flex;
   gap: 0.4rem;

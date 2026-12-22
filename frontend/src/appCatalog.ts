@@ -7,6 +7,7 @@ export type AppTemplateId =
   | "gitea"
   | "bookstack"
   | "slack"
+  | "zoom"
   | "custom"
   | "saml";
 
@@ -29,7 +30,7 @@ export type AppTemplate = {
    * People don't sign in through us; we only create and deactivate their account
    * in the app. No redirect URIs, no client secret to hand over.
    */
-  accountsOnly?: { launchUrl: string };
+  accountsOnly?: { launchUrl: string; nextKey: TKey };
   /**
    * Signs in with SAML. With an acsPath, the admin enters the app's base URL
    * (e.g. their Slack workspace) and we derive the rest; without, they type
@@ -106,6 +107,18 @@ export const APP_CATALOG: AppTemplate[] = [
     tipKey: "apps.redirectTip",
     // Slack wants a NameID that never changes, even if the email does.
     saml: { entityId: "https://slack.com", acsPath: "/sso/saml", nameid: "persistent" },
+  },
+  {
+    id: "zoom",
+    defaultName: "Zoom",
+    markName: "Zoom",
+    titleKey: "catalog.zoom.title",
+    bodyKey: "catalog.zoom.body",
+    pathHintKey: "catalog.zoom.path",
+    redirectPath: null,
+    launchPath: null,
+    tipKey: "apps.redirectTip",
+    accountsOnly: { launchUrl: "https://app.zoom.us/", nextKey: "catalog.zoom.next" },
   },
   {
     id: "custom",

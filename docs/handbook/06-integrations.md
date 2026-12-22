@@ -15,6 +15,7 @@ depends on what each app supports.
 | OIDC provider: Gitea, any OIDC app | Yes (catalog template / custom) | Not on a live install |
 | SAML identity provider: Slack, custom | Yes (PR #39) | No, tested with a SAML library only |
 | Slack account provisioning (SCIM) | Yes (PR #37) | No, simulated API only |
+| Zoom account provisioning (Zoom user API) | Yes (PR #PRNUM) | No, simulated API only |
 | Sign-out connectors: Grafana, Outline, Gitea | Yes (PR #32) | No, mocked APIs only |
 | Back-channel logout (OIDC) | Yes | No |
 | Webhooks (Standard Webhooks) | Yes (PR #14) | Tested in CI |
@@ -54,13 +55,39 @@ first real test. Do it together with them and watch Audit.
 - Slack needs a paid plan for SAML. Template: entity `https://slack.com`, ACS
   `<workspace>/sso/saml`.
 
-## Account provisioning (SCIM, Slack)
+## Account provisioning (Slack, Zoom)
 
 Tenant Access pushes changes to the app. Giving someone access creates the account;
 removing access or switching them off deactivates it; switching back on reactivates it.
 Each push is queued, retried for about 7 hours, and shows in Audit as
-`app_account_changed`. Slack SCIM needs Business+ or Enterprise. Zoom would be next, using
-Zoom's normal user API (needs a paid Zoom account).
+`app_account_changed`. Accounts made by hand in the app, for people who never had access
+through Tenant Access, are left alone.
+
+| | Slack | Zoom |
+| --- | --- | --- |
+| Plan needed | Business+ or Enterprise | Pro or higher |
+| How we talk to it | SCIM 2.0 | Zoom's own user API (not its SCIM, which needs Business and SSO) |
+| Credential | User token with the `admin` scope | Account ID, client ID and client secret from a Server-to-Server OAuth app |
+| New account | Active at once | An emailed invitation. Shown as Invited until accepted, checked once a day |
+| Access ends | Account deactivated | Account deactivated, or the invitation withdrawn if not accepted yet |
+| Sign-in through us | SAML template | No, accounts only |
+
+Setting up Zoom, in the company's own Zoom account:
+
+1. At marketplace.zoom.us choose Develop, then Build app, then Server-to-Server OAuth.
+2. Add the scopes `user:read:user:admin`, `user:write:user:admin`,
+   `user:update:status:admin` and `user:delete:user:admin`. We check them when the keys are
+   saved. The last one is only used to withdraw invitations; we never delete an account.
+3. Activate the app, and paste the account ID, client ID and client secret into the Zoom
+   app's settings in Tenant Access.
+
+Good to know about Zoom:
+
+- New accounts are Basic (free). Paid licences are given out in Zoom, and Zoom removes the
+  licence when an account is deactivated.
+- An invitation that runs out (about 30 days) is not sent again by itself. The person shows
+  as Failed, and "Check everyone now" sends a new one.
+- Zoom doesn't let an API deactivate a Zoom admin. That shows as Failed with the reason.
 
 ## Sign-out connectors
 

@@ -43,7 +43,7 @@ LIST_MAX = 200
 PERSON_EVENTS = 10
 REVIEW_PEOPLE_MAX = 2000
 # App accounts that may still let a deactivated person in.
-OPEN_ACCOUNT = ("active", "pending", "failed")
+OPEN_ACCOUNT = ("active", "invited", "pending", "failed")
 
 # What each per-app offboarding result means, in plain words for the model.
 OFFBOARD_RESULTS = {

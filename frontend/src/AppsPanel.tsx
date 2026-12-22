@@ -155,7 +155,7 @@ export default function AppsPanel({
         onSelect: () => setDialog({ kind: "access", app }),
       });
     }
-    // Slack-style apps have no sign-in through us: no secret, nothing to switch off.
+    // Zoom-style apps have no sign-in through us: no secret, nothing to switch off.
     if (isAccountsOnly(app)) {
       items.push({
         key: "delete",
@@ -482,7 +482,7 @@ function isSaml(app: RegisteredApp): boolean {
   return app.protocol === "saml";
 }
 
-/** Slack can also have its accounts managed here. */
+/** Slack (with SAML) and accounts-only apps can have their accounts managed here. */
 function canProvision(app: RegisteredApp): boolean {
   return (
     isAccountsOnly(app) || app.provision_kind !== null || app.saml_entity_id === "https://slack.com"

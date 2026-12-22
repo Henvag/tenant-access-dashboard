@@ -13,7 +13,7 @@ Cloudflare (DNS, proxy, SSL, analytics, rate limits)
   └── Render web service "tenant-access-dashboard" (one Docker container)
         ├── FastAPI backend (Python 3.12)
         ├── React frontend (built into the same image, same origin)
-        ├── background tasks: webhooks sender, Slack provisioning worker
+        ├── background tasks: webhooks sender, account provisioning worker (Slack, Zoom)
         │
         ├── SQL ──▶ Neon Postgres 16 (row-level security per company)
         ├── Google / Microsoft Entra (people sign in to us)
@@ -47,7 +47,7 @@ close to the server.
 | `auth/` | Sign-in with Google/Microsoft, RLS helper, audit writing, hash chain, deletion, partners |
 | `oauth/` | Being an OIDC provider: signing keys, codes, back-channel logout, sign-out connectors |
 | `saml/` | Being a SAML identity provider: certificates, signed responses |
-| `provisioning/` | Slack account provisioning (SCIM client) and its queue worker |
+| `provisioning/` | Account provisioning and its queue worker. One connector per app: `scim.py` (Slack), `zoom.py` |
 | `webhooks/` | Outgoing webhooks, signed with Standard Webhooks, and the sender |
 | `mcp/` | MCP server at `/mcp`, its OAuth, and output cleaning |
 | `ai_tools/` | AI tool tokens and the approval queue for deactivations |
@@ -96,7 +96,7 @@ migrating if the database is ahead (after a rollback). Details in
 Two tasks run inside the web process:
 
 - **Webhooks** (`webhook_outbox`), switch off with `WEBHOOKS_WORKER_ENABLED=false`.
-- **Slack provisioning** (`provision_outbox`), switch off with
+- **Account provisioning, Slack and Zoom** (`provision_outbox`), switch off with
   `PROVISIONING_WORKER_ENABLED=false`.
 
 They do not poll. Each one checks its outbox when the process starts, right after a
@@ -136,7 +136,7 @@ Set on the Render dashboard service. Names only, values are never in git. See
 | `DATABASE_URL` | Neon, `tenant_app` role, direct (not pooled) URL |
 | `MIGRATION_DATABASE_URL` | Neon, owner role, for migrations only |
 | `SESSION_SECRET` | Signs session cookies |
-| `DATA_ENCRYPTION_KEY` | Encrypts stored keys and tokens (AI keys, connector logins, Slack token, webhook secrets) |
+| `DATA_ENCRYPTION_KEY` | Encrypts stored keys and tokens (AI keys, connector logins, Slack token, Zoom keys, webhook secrets) |
 | `PUBLIC_BASE_URL` | `https://tenantaccess.me` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
 | `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_TENANT_ID` | Microsoft sign-in (`common`) |
