@@ -694,6 +694,13 @@ const en = {
   "audit.checkDemo": "The demo company's log is reset regularly, so it isn't sealed.",
   "audit.auditExported": "Audit log exported",
   "audit.auditExportedDetail": "Downloaded {rows} audit events as CSV",
+  "audit.companyExported": "Company data downloaded",
+  "audit.companyExportedDetail": "Downloaded a copy of everything stored for the company",
+  "audit.pruned": "Old events deleted",
+  "audit.prunedDetail": "Deleted {count} events older than 12 months, as scheduled",
+  "audit.prunedBrokenDetail":
+    "Deleted {count} events older than 12 months, as scheduled. Some of them had been changed or removed before that",
+  "audit.checkPruned": "Events up to #{seq} were deleted on schedule after 12 months.",
   "audit.domainAdded": "Domain added",
   "audit.domainAddedDetail": "Added {domain}, waiting for its DNS record",
   "audit.domainVerified": "Domain verified",
@@ -904,6 +911,11 @@ const en = {
   "audit.userDeleted": "Person deleted",
   "audit.userDeletedDetail":
     "A person was deleted. Their earlier events stay, without name, email or IP address.",
+  "export.title": "Download company data",
+  "export.hint":
+    "A ZIP with everything stored for the company: people, apps, app access, the whole audit log and settings, as files you can open in Excel. Secrets and keys are left out.",
+  "export.button": "Download ZIP",
+  "error.rate_limited": "Too many tries in a short time. Wait a few minutes and try again.",
   "danger.title": "Delete company",
   "danger.hint":
     "Removes the company and everything in it: people, apps, app access, the audit log, domains and webhooks. Card billing stops at once, and paid time left is not refunded.",
@@ -1613,6 +1625,13 @@ const no: Record<TKey, string> = {
   "audit.checkDemo": "Loggen til demoselskapet nullstilles jevnlig, så den forsegles ikke.",
   "audit.auditExported": "Revisjonslogg eksportert",
   "audit.auditExportedDetail": "Lastet ned {rows} hendelser som CSV",
+  "audit.companyExported": "Selskapsdata lastet ned",
+  "audit.companyExportedDetail": "Lastet ned en kopi av alt som er lagret om selskapet",
+  "audit.pruned": "Gamle hendelser slettet",
+  "audit.prunedDetail": "Slettet {count} hendelser eldre enn 12 måneder, etter planen",
+  "audit.prunedBrokenDetail":
+    "Slettet {count} hendelser eldre enn 12 måneder, etter planen. Noen av dem var endret eller fjernet før det",
+  "audit.checkPruned": "Hendelser til og med #{seq} er slettet etter 12 måneder, etter planen.",
   "audit.domainAdded": "Domene lagt til",
   "audit.domainAddedDetail": "La til {domain}, venter på DNS-posten",
   "audit.domainVerified": "Domene bekreftet",
@@ -1823,6 +1842,11 @@ const no: Record<TKey, string> = {
   "audit.userDeleted": "Person slettet",
   "audit.userDeletedDetail":
     "En person ble slettet. De tidligere hendelsene blir liggende, uten navn, e-post eller IP-adresse.",
+  "export.title": "Last ned selskapets data",
+  "export.hint":
+    "En ZIP med alt som er lagret om selskapet: personer, apper, app-tilganger, hele revisjonsloggen og innstillinger, som filer du kan åpne i Excel. Hemmeligheter og nøkler er utelatt.",
+  "export.button": "Last ned ZIP",
+  "error.rate_limited": "For mange forsøk på kort tid. Vent noen minutter og prøv igjen.",
   "danger.title": "Slett selskapet",
   "danger.hint":
     "Fjerner selskapet og alt i det: personer, apper, app-tilganger, revisjonsloggen, domener og webhooks. Kortbetalingen stopper med en gang, og betalt tid som er igjen refunderes ikke.",

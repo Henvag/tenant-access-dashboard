@@ -20,15 +20,28 @@ Listed on the privacy page. Today: Render (service), Neon (database), both AWS u
 
 Before adding a new one: update the privacy page in both languages in the same pull request, and tell paying customers ahead of the change, as the data processing agreement requires.
 
-Check once a year that the data processing agreement with Render, Neon, Cloudflare and Stripe is accepted on each account and still includes the EU standard contractual clauses.
+### Transfers to the USA
+
+Checked 22 December 2026. Check again once a year, and when the EU-US Data Privacy Framework (DPF) is in the news.
+
+| Vendor | On the official DPF list | Fallback if the DPF falls | How the agreement binds us |
+| --- | --- | --- | --- |
+| Render | [Active](https://www.dataprivacyframework.gov/participant/9348) | EU standard contractual clauses (SCC), 2021/914 | [DPA](https://render.com/dpa) supplements the terms; entering into the terms counts as signing the SCC |
+| Neon | [Active, listed under Databricks, Inc.](https://www.dataprivacyframework.gov/participant/4569), which owns Neon | SCC, 2021/914 | [Databricks DPA](https://databricks.com/dpa), part of the terms by reference ([Neon's explanation](https://neon.com/faqs/neon-contract-with-databricks)) |
+| Cloudflare | [Active](https://www.dataprivacyframework.gov/participant/5666) | SCC, 2021/914 | [DPA](https://www.cloudflare.com/cloudflare-customer-dpa/) is part of the self-serve agreement |
+| Stripe | [Active](https://www.dataprivacyframework.gov/participant/10014) | SCC, 2021/914 | [DPA](https://stripe.com/legal/dpa) and [transfers addendum](https://stripe.com/legal/dta) are part of the services agreement |
+
+This was read from the vendors' public terms and the DPF list, not from inside the accounts. None of the public terms ask for a separate signature.
+
+The DPF is valid today but contested. The EU General Court upheld it on 3 September 2025 (T-553/23, Latombe), and the appeal (C-703/25 P) was still open in November 2026 with no hearing date. If the Court of Justice strikes it down, all four agreements fall back to the SCC. Then: remove the DPF sentence from the privacy page and the DPA, and write a short transfer impact assessment for Render and Neon, which hold the database and see all of it.
 
 ## Retention
 
 | Data | Kept |
 | --- | --- |
 | People, apps, grants | Until the owner deletes them, or deletes the company |
-| Audit events | Until the owner deletes the company. The plan only limits how far back the log shows (14/90/365 days). Deleting a person blanks their name, email and IP in their events. |
-| Webhook deliveries | 30 days |
+| Audit events | 12 months, on every plan. Deleted automatically, at the latest 13 months after they happened (`backend/app/auth/retention.py`). The plan only limits how far back the log shows (14/90/365 days). Deleting a person blanks their name, email and IP in their events. |
+| Webhook deliveries | 30 days, cleaned daily while the server is up |
 | Auth codes | Purged 10 minutes after expiry |
 | Partner invites | 7 days valid; expired rows are replaced on the next invite |
 | Session cookie | 12 hours |
@@ -40,7 +53,7 @@ Check once a year that the data processing agreement with Render, Neon, Cloudfla
 A person who asks to see, correct, export or delete their data is normally the customer company's employee, so the company is the one to answer.
 
 1. If the request comes to us, tell the person it has been passed on and forward it to the company's owner within a few days.
-2. Help the owner if the dashboard can't do it: People (change role, switch off, delete), Audit (CSV export), Organization (delete company).
+2. Help the owner if the dashboard can't do it: People (change role, switch off, delete), Audit (CSV export), Organization (download company data as a ZIP, delete company). The ZIP has everything stored for the company in CSV files, so one person's data can be found by filtering on their email.
 3. Requests about website visits or billing are ours. Answer within one month.
 
 ## Breach routine
@@ -55,4 +68,7 @@ A breach is any event where personal data is lost, changed, exposed or made unav
 
 ## Open gaps
 
-The data processing agreement is published at /dpa and /databehandleravtale (`frontend/src/DpaPage.tsx`) and has not been read by a lawyer yet. Other gaps: audit events are never deleted automatically, no one-click export of a company's data, data is hosted in the USA.
+The data processing agreement is published at /dpa and /databehandleravtale (`frontend/src/DpaPage.tsx`) and has not been read by a lawyer yet. Other gaps:
+
+- The DPA does not mention the 12 month limit on audit events or the company data download yet. Changing it takes 30 days' notice by email to every company owner (DPA 7.3). The first automatic deletion can happen at the end of November 2027, so there is time.
+- Data is hosted in the USA (a decision, see the [decision log](handbook/07-decisions.md)).

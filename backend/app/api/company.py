@@ -1,21 +1,26 @@
-"""Company logo stored on the tenant row (Render disk does not persist files), and
-deleting the whole company."""
+"""Company logo stored on the tenant row (Render disk does not persist files),
+downloading everything stored for the company, and deleting the whole company."""
 
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.responses import StreamingResponse
 
 from app.api.deps import get_current_user, require_admin
+from app.auth.audit import record_admin_event
+from app.auth.company_export import build_export
 from app.auth.deletion import delete_company
 from app.billing import stripe_service
 from app.db import get_db
 from app.demo import is_demo_tenant
-from app.models import CompanyInviteToken, Tenant, User
+from app.models import AuditEventType, CompanyInviteToken, Tenant, User
+from app.rate_limit import export_limiter
 
 router = APIRouter(tags=["company"])
 logger = logging.getLogger("app.company")
@@ -117,6 +122,51 @@ async def public_invite_logo(token: str, db: AsyncSession = Depends(get_db)) -> 
     if tenant is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="invite_not_found")
     return _logo_response(tenant)
+
+
+@router.get("/company/export.zip")
+async def export_company(
+    request: Request,
+    user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+) -> StreamingResponse:
+    """Owner only. Everything stored for the company, as CSV files in a ZIP."""
+    _require_owner(user)
+    if is_demo_tenant(user.tenant_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="demo_read_only")
+    if not export_limiter.allow(str(user.tenant_id)):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="rate_limited")
+
+    now = datetime.now(UTC)
+    archive, counts = await build_export(db, user.tenant, now=now)
+    try:
+        await record_admin_event(
+            db,
+            actor=user,
+            event_type=AuditEventType.company_exported,
+            request=request,
+            details={"people": counts["people.csv"], "events": counts["audit-log.csv"]},
+        )
+        await db.commit()
+    except BaseException:
+        archive.close()
+        raise
+
+    def chunks():
+        with archive:
+            while chunk := archive.read(64 * 1024):
+                yield chunk
+
+    return StreamingResponse(
+        chunks(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="tenant-access-{now.strftime("%Y-%m-%d")}.zip"'
+            ),
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 class DeleteCompanyIn(BaseModel):

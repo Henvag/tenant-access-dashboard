@@ -66,6 +66,7 @@ const API_ERROR_KEYS: Record<string, TKey> = {
   cannot_disable_owner: "error.cannot_disable_owner",
   cannot_disable_admin: "error.cannot_disable_admin",
   owner_required: "error.owner_required",
+  rate_limited: "error.rate_limited",
   cannot_change_own_role: "error.cannot_change_own_role",
   cannot_change_owner_role: "error.cannot_change_owner_role",
   cannot_demote_last_admin: "error.cannot_demote_last_admin",
