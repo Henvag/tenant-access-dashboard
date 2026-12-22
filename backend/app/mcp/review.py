@@ -505,6 +505,7 @@ async def check_audit_chain(
     return {
         "ok": result["ok"],
         "checked_events": result["checked"],
+        "deleted_on_schedule_through_event": result["pruned_through"] or None,
         "problem": result["problem"],
         "broken_at_event": result["broken_at"],
         "events_outside_chain": result["unsealed"],

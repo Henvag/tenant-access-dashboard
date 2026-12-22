@@ -114,6 +114,8 @@ them in step with what the code does.
   the company is known, add it to [Tables without RLS](#tables-without-rls) with a reason.
 - Does it call an address an admin typed? Use `safe_http`.
 - Does it show text people wrote to a model? Clean it.
+- Does it add a table with a `tenant_id`? Add it to the company data download, or to the list
+  of what is left out (`app/auth/company_export.py`). A test checks this.
 - Does it store a secret? Hash it if you only compare it, encrypt it if you must use it.
 - Does it add an outside service? Update the privacy page and DPA in the same pull
   request, and [8. Accounts and services](08-accounts-and-services.md).

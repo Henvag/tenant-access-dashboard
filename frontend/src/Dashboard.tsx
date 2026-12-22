@@ -56,6 +56,7 @@ import {
 import LanguageToggle from "./LanguageToggle";
 import DeleteCompanyPanel from "./DeleteCompanyPanel";
 import DomainsPanel from "./DomainsPanel";
+import ExportCompanyPanel from "./ExportCompanyPanel";
 import OrganizationPanel from "./OrganizationPanel";
 import PartnersPanel from "./PartnersPanel";
 import StatCard from "./StatCard";
@@ -522,7 +523,10 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
               </>
             ) : null}
             {actorIsOwner && !me.demo ? (
-              <DeleteCompanyPanel name={me.tenant_name} domain={me.workspace_domain} />
+              <>
+                <ExportCompanyPanel />
+                <DeleteCompanyPanel name={me.tenant_name} domain={me.workspace_domain} />
+              </>
             ) : null}
           </>
         ) : !isAdmin ? (
@@ -856,6 +860,9 @@ function AuditExportButton({ onCheck }: { onCheck: () => void }) {
                 {check.head_hash.slice(0, 16)}
               </code>
             </>
+          ) : null}
+          {check.pruned_through ? (
+            <> {t("audit.checkPruned", { seq: String(check.pruned_through) })}</>
           ) : null}
           {check.unsealed ? <> {t("audit.checkUnsealed", { count: count(check.unsealed) })}</> : null}
         </p>

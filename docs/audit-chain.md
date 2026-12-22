@@ -19,6 +19,22 @@ The demo company is not chained: its seeded events are moved and pruned on purpo
 Events written before migration 031, or by an old instance during a deploy, are backfilled or
 reported as "not covered"; they do not count as a break.
 
+## Scheduled deletion of old events
+
+Events are deleted after 12 months (`backend/app/auth/retention.py`), for GDPR's sake. That
+must not look like tampering, and tampering must not look like that:
+
+- Only the start of the chain is ever deleted, never something in the middle.
+- Each deletion adds an `audit_pruned` event to the chain. Its details hold the number and hash
+  of the last event deleted (`through_seq`, `through_hash`), how many went, and `chain_ok`.
+- The check starts from there: the first event left must have the next number and link to that
+  hash. The Audit page then says up to which number events were deleted.
+- If the start is missing without such an event, or more is missing than it says, that is still
+  reported as missing events.
+- The part about to be deleted is checked first. If it had been tampered with, `chain_ok` is
+  false and the event shows in red, since the evidence itself is gone after that.
+- A seal noted earlier is still found at its number as long as that event is under 12 months old.
+
 ## What it proves
 
 Someone who can rewrite the whole table could also rebuild the chain. The chain is evidence

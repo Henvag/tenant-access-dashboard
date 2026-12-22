@@ -76,7 +76,8 @@ def limits_for_tenant(tenant: _TenantPlanLike) -> PlanLimits:
 
 
 def retention_cutoff(tenant: _TenantPlanLike, *, now: datetime | None = None) -> datetime:
-    """Oldest audit timestamp still visible on this plan. Older rows stay stored."""
+    """Oldest audit timestamp still visible on this plan. Older rows stay stored for
+    a while; app/auth/retention.py deletes them."""
     moment = now or datetime.now(UTC)
     days = limits_for_tenant(tenant).audit_retention_days
     return moment - timedelta(days=days)
