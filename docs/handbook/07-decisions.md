@@ -92,6 +92,14 @@ Format: **date, decision.** Why. (Link if there is one.)
   Bingbot had made 0 requests in the 7 days before. In AI Crawl Control, keep every
   crawler allowed and leave "Block AI bots" off. Markdown for Agents (Pro plan) and
   Search for Agents (beta) are not needed for a site this size.
+- **2026-12-22, comparison pages that say when the other product is better.** `/compare` has
+  Cloudflare Access, Entra ID Free, and authentik and Keycloak (`frontend/src/compare/`).
+  Prices and limits of the others were checked that day against their own pages, which each
+  page links to; check them again when they are a few months old. The closing section,
+  `about-tenant-access.md`, lists what speaks against Tenant Access: update it when the
+  hosting stops sleeping or a customer has used the sign-out connectors.
+- **2026-12-22, `/llms.txt` added.** It is for coding agents and AI assistants, not search
+  ranking. A test now fails if a public page is missing from the edge Worker or sitemap.
 
 ## Design and writing
 

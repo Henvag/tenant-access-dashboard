@@ -1,12 +1,13 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import BrandMark from "./BrandMark";
-import { Guide, GUIDES, GUIDES_INDEX, GUIDES_PATH, guidePath } from "./guides";
+import { GuideMatch, guidePath } from "./guides";
 import { pagePath } from "./routes";
 
-/** A Norwegian guide, or the list of guides when guide is null. Norwegian only. */
-export default function GuidePage({ guide }: { guide: Guide | null }) {
-  const home = pagePath("home", "no");
+/** One guide or comparison, or the list of them when guide is null. Each collection is
+ * written in one language only. */
+export default function GuidePage({ collection, guide }: GuideMatch) {
+  const home = pagePath("home", collection.lang);
   return (
     <main className="legal">
       <header className="legal-top">
@@ -16,11 +17,11 @@ export default function GuidePage({ guide }: { guide: Guide | null }) {
         </a>
       </header>
 
-      <article className="legal-body guide" lang="nb">
+      <article className="legal-body guide" lang={collection.lang === "no" ? "nb" : "en"}>
         {guide ? (
           <>
             <p className="guide-crumb">
-              <a href={GUIDES_PATH}>Guider</a>
+              <a href={collection.path}>{collection.title}</a>
             </p>
             <h1>{guide.title}</h1>
             <ReactMarkdown
@@ -34,6 +35,12 @@ export default function GuidePage({ guide }: { guide: Guide | null }) {
                   ) : (
                     <a href={href}>{children}</a>
                   ),
+                // Wide tables scroll on their own instead of the whole page.
+                table: ({ children }) => (
+                  <div className="guide-table">
+                    <table>{children}</table>
+                  </div>
+                ),
               }}
             >
               {guide.body}
@@ -41,12 +48,12 @@ export default function GuidePage({ guide }: { guide: Guide | null }) {
           </>
         ) : (
           <>
-            <h1>{GUIDES_INDEX.title}</h1>
-            <p className="legal-lead">{GUIDES_INDEX.description}</p>
+            <h1>{collection.title}</h1>
+            <p className="legal-lead">{collection.description}</p>
             <ul className="guide-list">
-              {GUIDES.map((g) => (
+              {collection.guides.map((g) => (
                 <li key={g.slug}>
-                  <a href={guidePath(g)}>{g.title}</a>
+                  <a href={guidePath({ collection, guide: g })}>{g.title}</a>
                   <p>{g.description}</p>
                 </li>
               ))}
@@ -54,7 +61,7 @@ export default function GuidePage({ guide }: { guide: Guide | null }) {
           </>
         )}
         <p className="legal-back">
-          <a href={home}>Tilbake til Tenant Access</a>
+          <a href={home}>{collection.back}</a>
         </p>
       </article>
     </main>

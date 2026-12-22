@@ -13,7 +13,7 @@ import BrandMark from "./BrandMark";
 import CopyButton from "./CopyButton";
 import { AppDenial, messageForAppDenial, messageForAuthError, workspaceLabel } from "./format";
 import { TKey, useLang } from "./i18n";
-import { GUIDES_PATH } from "./guides";
+import { COMPARISONS, GUIDES } from "./guides";
 import { pagePath } from "./routes";
 import {
   IconCheck,
@@ -389,7 +389,11 @@ export default function Landing({
           <a href={pagePath("dpa", lang)}>{t("landing.dpa")}</a>
           <a href={pagePath("terms", lang)}>{t("landing.terms")}</a>
           <a href={HELP_MAILTO}>{t("landing.help")}</a>
-          {lang === "no" ? <a href={GUIDES_PATH}>Guider</a> : null}
+          {lang === "no" ? (
+            <a href={GUIDES.path}>{GUIDES.title}</a>
+          ) : (
+            <a href={COMPARISONS.path}>{COMPARISONS.title}</a>
+          )}
           <a href={MAKER_URL}>{t("landing.madeBy")}</a>
         </span>
       </footer>
