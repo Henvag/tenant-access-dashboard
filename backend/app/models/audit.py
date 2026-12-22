@@ -45,6 +45,8 @@ class AuditEventType(str, enum.Enum):
     ai_action_rejected = "ai_action_rejected"
     ai_tool_changed = "ai_tool_changed"
     ai_approval_changed = "ai_approval_changed"
+    audit_pruned = "audit_pruned"
+    company_exported = "company_exported"
 
 
 class AuditEvent(Base):

@@ -238,6 +238,26 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         sentence: t("audit.auditExportedDetail", { rows: String(event.details?.rows ?? "") }),
         warn: false,
       };
+    case "company_exported":
+      return {
+        labelKey: "audit.companyExported",
+        tone: "neutral",
+        reason: { text: "ZIP", tone: "neutral" },
+        sentence: t("audit.companyExportedDetail"),
+        warn: false,
+      };
+    case "audit_pruned": {
+      const broken = event.details?.chain_ok === false;
+      return {
+        labelKey: "audit.pruned",
+        tone: broken ? "danger" : "neutral",
+        reason: null,
+        sentence: t(broken ? "audit.prunedBrokenDetail" : "audit.prunedDetail", {
+          count: String(event.details?.events ?? ""),
+        }),
+        warn: broken,
+      };
+    }
     case "domain_added":
     case "domain_verified":
     case "domain_removed": {
@@ -477,7 +497,16 @@ export default function AuditTable({ events, emptyTitle, emptyBody, compact = fa
                   onClick={() => toggle(event.id)}
                 >
                   <td className="col-person">
-                    {event.email === "" ? (
+                    {event.event_type === "audit_pruned" ? (
+                      <div className="person">
+                        <Avatar name="Tenant Access" email="" size="sm" />
+                        <div className="person-text">
+                          <span className="person-name">
+                            <span className="name-text">Tenant Access</span>
+                          </span>
+                        </div>
+                      </div>
+                    ) : event.email === "" ? (
                       <div className="person">
                         <Avatar name={t("audit.deletedPerson")} email="" size="sm" />
                         <div className="person-text">
@@ -514,7 +543,7 @@ export default function AuditTable({ events, emptyTitle, emptyBody, compact = fa
                   </td>
                   {!compact ? (
                     <td className="col-optional">
-                      <IdpLabel idp={event.idp} t={t} />
+                      {event.event_type === "audit_pruned" ? "-" : <IdpLabel idp={event.idp} t={t} />}
                     </td>
                   ) : null}
                   <td className="num">
@@ -555,7 +584,11 @@ export default function AuditTable({ events, emptyTitle, emptyBody, compact = fa
                         <div>
                           <dt>{t("audit.idp")}</dt>
                           <dd>
-                            <IdpLabel idp={event.idp} t={t} />
+                            {event.event_type === "audit_pruned" ? (
+                              "-"
+                            ) : (
+                              <IdpLabel idp={event.idp} t={t} />
+                            )}
                           </dd>
                         </div>
                         <div>

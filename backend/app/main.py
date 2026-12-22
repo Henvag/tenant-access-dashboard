@@ -63,9 +63,14 @@ async def lifespan(app: FastAPI):
         from app.provisioning.worker import run_forever as run_provisioning
 
         provisioner = asyncio.create_task(run_provisioning(SessionLocal))
+    cleaner = None
+    if settings.audit_retention_enabled:
+        from app.auth.retention import run_forever as run_retention
+
+        cleaner = asyncio.create_task(run_retention(SessionLocal))
     faulthandler.cancel_dump_traceback_later()
     yield
-    for task in (sender, provisioner):
+    for task in (sender, provisioner, cleaner):
         if task is not None:
             task.cancel()
             with suppress(asyncio.CancelledError):

@@ -14,6 +14,12 @@ chained, since its seeded events are moved and pruned.
 The chain proves edits after the fact only to someone who kept an earlier head
 hash: anyone who can rewrite the table could rebuild it. So the dashboard shows
 the current head for admins to note, and it goes out with the CSV export.
+
+Old events are deleted on schedule from the start of the chain
+(``app/auth/retention.py``). Each deletion adds an ``audit_pruned`` event, itself
+part of the chain, holding the number and hash of the last event it removed.
+``verify_chain`` picks up from there. A missing start without a matching
+``audit_pruned`` event is still a break.
 """
 
 from __future__ import annotations
@@ -26,7 +32,7 @@ from uuid import UUID
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import AuditEvent
+from app.models import AuditEvent, AuditEventType
 
 GENESIS = "0" * 64
 # Detail keys that hold a person's email and may be blanked on erasure.
@@ -93,15 +99,19 @@ def event_content(event: AuditEvent, seq: int) -> str:
     )
 
 
+async def lock_chain(session: AsyncSession, tenant_id) -> None:
+    """One writer per company at a time until commit, so numbers never collide."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"audit_chain:{tenant_id}"},
+    )
+
+
 async def seal(session: AsyncSession, event: AuditEvent) -> None:
     """Give ``event`` its place in the company's chain. Call before the insert."""
     if event.created_at is None:
         event.created_at = datetime.now(UTC)
-    # One writer per company at a time until commit, so numbers never collide.
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-        {"key": f"audit_chain:{event.tenant_id}"},
-    )
+    await lock_chain(session, event.tenant_id)
     last = (
         await session.execute(
             select(AuditEvent.chain_seq, AuditEvent.chain_hash)
@@ -128,10 +138,43 @@ async def head(session: AsyncSession, tenant_id) -> tuple[int, str] | None:
     return (row[0], row[1]) if row else None
 
 
-async def verify_chain(session: AsyncSession, tenant_id, batch: int = 2000) -> dict:
-    """Walk the whole chain. Returns how many events were checked and the first break."""
-    previous = GENESIS
-    expected = 1
+async def _start(session: AsyncSession, tenant_id) -> tuple[int, str]:
+    """Number and hash of the last event deleted on schedule, or (0, GENESIS).
+
+    Only trusted when the chain really starts later than that number; the walk then
+    proves the first kept event links to this hash.
+    """
+    first = await session.scalar(
+        select(func.min(AuditEvent.chain_seq)).where(AuditEvent.tenant_id == tenant_id)
+    )
+    if first is None or first == 1:
+        return 0, GENESIS
+    details = await session.scalar(
+        select(AuditEvent.details)
+        .where(
+            AuditEvent.tenant_id == tenant_id,
+            AuditEvent.event_type == AuditEventType.audit_pruned,
+            AuditEvent.chain_seq.is_not(None),
+        )
+        .order_by(AuditEvent.chain_seq.desc())
+        .limit(1)
+    )
+    through = (details or {}).get("through_seq")
+    through_hash = (details or {}).get("through_hash")
+    if isinstance(through, int) and isinstance(through_hash, str) and through < first:
+        return through, through_hash
+    return 0, GENESIS
+
+
+async def verify_chain(
+    session: AsyncSession, tenant_id, batch: int = 2000, through: int | None = None
+) -> dict:
+    """Walk the chain, or its part up to number ``through``.
+
+    Returns how many events were checked and the first break.
+    """
+    pruned, previous = await _start(session, tenant_id)
+    expected = pruned + 1
     checked = 0
     unsealed = await session.scalar(
         select(func.count())
@@ -139,11 +182,12 @@ async def verify_chain(session: AsyncSession, tenant_id, batch: int = 2000) -> d
         .where(AuditEvent.tenant_id == tenant_id, AuditEvent.chain_seq.is_(None))
     )
     after = 0
+    upto = [] if through is None else [AuditEvent.chain_seq <= through]
     while True:
         rows = (
             await session.scalars(
                 select(AuditEvent)
-                .where(AuditEvent.tenant_id == tenant_id, AuditEvent.chain_seq > after)
+                .where(AuditEvent.tenant_id == tenant_id, AuditEvent.chain_seq > after, *upto)
                 .order_by(AuditEvent.chain_seq)
                 .limit(batch)
             )
@@ -152,23 +196,25 @@ async def verify_chain(session: AsyncSession, tenant_id, batch: int = 2000) -> d
             break
         for row in rows:
             if row.chain_seq != expected:
-                return _result(False, checked, previous, expected, "missing", unsealed)
+                return _result(False, checked, pruned, previous, expected, "missing", unsealed)
             if link(previous, event_content(row, row.chain_seq)) != row.chain_hash:
-                return _result(False, checked, previous, expected, "changed", unsealed)
+                return _result(False, checked, pruned, previous, expected, "changed", unsealed)
             previous = row.chain_hash
             expected += 1
             checked += 1
         after = rows[-1].chain_seq
     # Events outside the chain (written while a deploy switched over, or by hand) are
     # reported, not treated as a break: the chain itself is whole.
-    return _result(True, checked, previous, None, None, unsealed)
+    return _result(True, checked, pruned, previous, None, None, unsealed)
 
 
-def _result(ok, checked, previous, broken_at, problem, unsealed) -> dict:
+def _result(ok, checked, pruned, previous, broken_at, problem, unsealed) -> dict:
     return {
         "ok": ok,
         "checked": checked,
-        "head_seq": checked,
+        "head_seq": pruned + checked,
+        # Events up to this number were deleted on schedule (0: none yet).
+        "pruned_through": pruned,
         "head_hash": previous if checked else None,
         "broken_at": broken_at,
         "problem": problem,

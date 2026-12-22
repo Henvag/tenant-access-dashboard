@@ -93,7 +93,7 @@ migrating if the database is ahead (after a rollback). Details in
 
 ## Background work
 
-Two tasks run inside the web process:
+Three tasks run inside the web process. Two send queued work:
 
 - **Webhooks** (`webhook_outbox`), switch off with `WEBHOOKS_WORKER_ENABLED=false`.
 - **Account provisioning, Slack and Zoom** (`provision_outbox`), switch off with
@@ -109,7 +109,11 @@ Anything new that queues work must ring the matching doorbell
 `/health` never touches the database either (Render calls it every 5 seconds). Use
 `/health/db` to check the database.
 
-Both retry for about 7 hours. While Render sleeps, nothing is sent; queued work goes out
+A third task, **retention** (`app/auth/retention.py`, `AUDIT_RETENTION_ENABLED`), deletes
+audit events older than 12 months and webhook deliveries older than 30 days. It runs a
+minute after start-up, when the database is awake anyway, and then once a day.
+
+The two outbox tasks retry for about 7 hours. While Render sleeps, nothing is sent; queued work goes out
 when it wakes. If the service ever runs more than one instance, keep each worker on in
 only one of them.
 
@@ -146,3 +150,4 @@ Set on the Render dashboard service. Names only, values are never in git. See
 | `OPENAI_APPS_CHALLENGE` | Optional, for the OpenAI directory check |
 | `DEMO_ENABLED` | Turns the demo company on or off (on by default) |
 | `WEBHOOKS_WORKER_ENABLED`, `PROVISIONING_WORKER_ENABLED` | Background workers |
+| `AUDIT_RETENTION_ENABLED` | Automatic deletion of old audit events (on by default) |

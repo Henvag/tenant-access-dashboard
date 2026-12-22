@@ -7,6 +7,7 @@ import {
   type AuditChainCheck,
   ensureCompanyInvite,
   fetchCompanyLogo,
+  getCompanyInvite,
   listAuditEvents,
   listCompanies,
   listUsers,
@@ -26,6 +27,7 @@ import BillingPanel from "./BillingPanel";
 import BrandMark from "./BrandMark";
 import {
   AppDenial,
+  formatDay,
   formatTimestamp,
   isPersonalWorkspace,
   isWithinDays,
@@ -54,6 +56,7 @@ import {
 import LanguageToggle from "./LanguageToggle";
 import DeleteCompanyPanel from "./DeleteCompanyPanel";
 import DomainsPanel from "./DomainsPanel";
+import ExportCompanyPanel from "./ExportCompanyPanel";
 import OrganizationPanel from "./OrganizationPanel";
 import PartnersPanel from "./PartnersPanel";
 import StatCard from "./StatCard";
@@ -520,7 +523,10 @@ export default function Dashboard({ me, denial = null, entryError = null }: Prop
               </>
             ) : null}
             {actorIsOwner && !me.demo ? (
-              <DeleteCompanyPanel name={me.tenant_name} domain={me.workspace_domain} />
+              <>
+                <ExportCompanyPanel />
+                <DeleteCompanyPanel name={me.tenant_name} domain={me.workspace_domain} />
+              </>
             ) : null}
           </>
         ) : !isAdmin ? (
@@ -710,7 +716,20 @@ function InviteLinkControls({ domain }: { domain: string }) {
   const { lang, t } = useLang();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCompanyInvite()
+      .then((invite) => {
+        if (!cancelled) setExpiresAt(invite?.expires_at ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!copied) return;
@@ -723,6 +742,7 @@ function InviteLinkControls({ domain }: { domain: string }) {
     setError(null);
     try {
       const invite = await ensureCompanyInvite();
+      setExpiresAt(invite.expires_at);
       // Prefer current SPA origin so the link always lands on this dashboard.
       const url = `${window.location.origin}/?invite=${invite.token}`;
       await navigator.clipboard.writeText(url);
@@ -740,6 +760,7 @@ function InviteLinkControls({ domain }: { domain: string }) {
     setError(null);
     try {
       const invite = await rotateCompanyInvite();
+      setExpiresAt(invite.expires_at);
       const url = `${window.location.origin}/?invite=${invite.token}`;
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -768,7 +789,10 @@ function InviteLinkControls({ domain }: { domain: string }) {
       >
         {t("people.inviteRotate")}
       </button>
-      <p className="hint invite-hint">{t("people.inviteHint", { domain })}</p>
+      <p className="hint invite-hint">
+        {t("people.inviteHint", { domain })}
+        {expiresAt ? ` ${t("people.inviteExpires", { date: formatDay(expiresAt, lang) })}` : null}
+      </p>
       {error ? (
         <p className="banner error" role="alert">
           {error}
@@ -836,6 +860,9 @@ function AuditExportButton({ onCheck }: { onCheck: () => void }) {
                 {check.head_hash.slice(0, 16)}
               </code>
             </>
+          ) : null}
+          {check.pruned_through ? (
+            <> {t("audit.checkPruned", { seq: String(check.pruned_through) })}</>
           ) : null}
           {check.unsealed ? <> {t("audit.checkUnsealed", { count: count(check.unsealed) })}</> : null}
         </p>

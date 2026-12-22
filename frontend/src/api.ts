@@ -102,6 +102,8 @@ export type AuditEventType =
   | "ai_action_rejected"
   | "ai_tool_changed"
   | "ai_approval_changed"
+  | "audit_pruned"
+  | "company_exported"
   | "app_login"
   | "app_login_denied";
 
@@ -310,6 +312,8 @@ export type CompanyInvite = {
   token: string;
   url: string;
   created_at: string;
+  /** When the link stops working (30 days after it was made). */
+  expires_at: string;
 };
 
 export type PublicInvite = {
@@ -398,14 +402,25 @@ export type AuditChainCheck = {
   broken_at: number | null;
   problem: "changed" | "missing" | null;
   unsealed: number;
+  /** Events up to this number were deleted on schedule. 0: none yet. */
+  pruned_through: number;
 };
 
 export function verifyAuditChain(): Promise<AuditChainCheck> {
   return request<AuditChainCheck>("/audit/verify");
 }
 
-export async function downloadAuditCsv(): Promise<void> {
-  const response = await fetch(`${API_BASE}/audit/export.csv`, {
+export function downloadAuditCsv(): Promise<void> {
+  return downloadFile("/audit/export.csv", "audit.csv");
+}
+
+/** Owner only. A ZIP with everything stored for the company. */
+export function downloadCompanyExport(): Promise<void> {
+  return downloadFile("/company/export.zip", "tenant-access.zip");
+}
+
+async function downloadFile(path: string, fallbackName: string): Promise<void> {
+  const response = await fetch(`${API_BASE}${path}`, {
     cache: "no-store",
     credentials: "include",
   });
@@ -415,7 +430,7 @@ export async function downloadAuditCsv(): Promise<void> {
   }
   const blob = await response.blob();
   const disposition = response.headers.get("content-disposition") ?? "";
-  const name = disposition.match(/filename="([^"]+)"/)?.[1] ?? "audit.csv";
+  const name = disposition.match(/filename="([^"]+)"/)?.[1] ?? fallbackName;
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

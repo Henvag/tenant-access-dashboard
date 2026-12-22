@@ -14,6 +14,7 @@ from app.api.deps import require_admin
 from app.auth.audit_chain import verify_chain
 from app.auth.audit import record_admin_event
 from app.billing.plans import retention_cutoff
+from app.csv_safe import csv_safe
 from app.db import get_db
 from app.demo import is_demo_tenant
 from app.models import AuditEvent, AuditEventType, User
@@ -69,15 +70,6 @@ CSV_COLUMNS = (
     "chain_seq",
     "chain_hash",
 )
-# A cell starting with one of these runs as a formula in Excel or Sheets.
-_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-
-
-def csv_safe(value: object) -> str:
-    text = "" if value is None else str(value)
-    if text.startswith(_FORMULA_PREFIXES):
-        return "'" + text
-    return text
 
 
 class ChainCheckOut(BaseModel):
@@ -85,6 +77,7 @@ class ChainCheckOut(BaseModel):
     demo: bool = False
     checked: int
     head_seq: int
+    pruned_through: int = 0
     head_hash: str | None
     broken_at: int | None
     problem: str | None
