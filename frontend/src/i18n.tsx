@@ -218,6 +218,7 @@ const en = {
   "people.inviteHint":
     "Anyone with this link sees your company name, then signs in with Google or Microsoft. Their email must match @{domain}.",
   "people.inviteRotate": "New link",
+  "people.inviteExpires": "The link works until {date}.",
   "people.inviteRotateConfirm":
     "Create a new invite link? The old link stops working.",
   "people.disable": "Disable",
@@ -335,7 +336,8 @@ const en = {
   "error.cannot_demote_last_admin": "You cannot demote the last active admin.",
   "error.invalid_email": "Enter a valid email address.",
   "error.email_domain_mismatch": "Email must use your company domain.",
-  "error.invite_not_found": "That invite link is invalid or expired.",
+  "error.invite_not_found":
+    "That invite link is invalid or expired. If your company already uses Tenant Access, sign in with your work email, or ask for a new link.",
   "error.tenant_missing": "Company not found.",
 
   "auth.no_tenant":
@@ -632,6 +634,7 @@ const en = {
   "error.app_not_found": "That app no longer exists.",
   "error.app_limit_reached": "Your plan's app limit is reached. Upgrade under Billing.",
   "error.logo_type": "Use a PNG, JPEG, WebP, or SVG image.",
+  "error.logo_svg": "We can't use this SVG. Export it again as a plain SVG, or use a PNG.",
   "error.logo_too_large": "Logo must be under 200 KB.",
   "error.https_url_required": "Links must start with https://",
   "error.unknown_provider": "Choose ChatGPT or Claude.",
@@ -1134,6 +1137,7 @@ const no: Record<TKey, string> = {
   "people.inviteHint":
     "Alle med denne lenken ser selskapsnavnet ditt, og logger deretter inn med Google eller Microsoft. E-posten må matche @{domain}.",
   "people.inviteRotate": "Ny lenke",
+  "people.inviteExpires": "Lenken virker til {date}.",
   "people.inviteRotateConfirm":
     "Opprette en ny invitasjonslenke? Den gamle slutter å virke.",
   "people.disable": "Deaktiver",
@@ -1251,7 +1255,8 @@ const no: Record<TKey, string> = {
   "error.cannot_demote_last_admin": "Du kan ikke nedgradere den siste aktive administratoren.",
   "error.invalid_email": "Skriv inn en gyldig e-postadresse.",
   "error.email_domain_mismatch": "E-posten må bruke selskapets domene.",
-  "error.invite_not_found": "Invitasjonslenken er ugyldig eller utløpt.",
+  "error.invite_not_found":
+    "Invitasjonslenken er ugyldig eller utløpt. Hvis selskapet ditt allerede bruker Tenant Access, logger du inn med jobb-e-posten, eller ber om en ny lenke.",
   "error.tenant_missing": "Selskapet ble ikke funnet.",
 
   "auth.no_tenant":
@@ -1551,6 +1556,7 @@ const no: Record<TKey, string> = {
   "error.app_not_found": "Den appen finnes ikke lenger.",
   "error.app_limit_reached": "App-grensen for planen er nådd. Oppgrader under Fakturering.",
   "error.logo_type": "Bruk et PNG-, JPEG-, WebP- eller SVG-bilde.",
+  "error.logo_svg": "Denne SVG-en kan ikke brukes. Eksporter den på nytt som vanlig SVG, eller bruk PNG.",
   "error.logo_too_large": "Logoen må være under 200 KB.",
   "error.https_url_required": "Lenker må starte med https://",
   "error.unknown_provider": "Velg ChatGPT eller Claude.",
