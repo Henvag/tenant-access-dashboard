@@ -15,7 +15,7 @@ Browser ──HTTPS──▶ App (FastAPI + React, one origin)
 
 - **Tenant isolation** lives in Postgres RLS (`app.tenant_id`), not only in Python `WHERE` clauses. A missing filter in app code should still return nothing.
 - **Identity** is delegated to Google / Entra. We store `idp` + `oidc_sub`, not passwords. Email domain maps the user to a tenant.
-- **Session** is a signed cookie carrying `user_id` / `tenant_id` / `role`, valid for 12 hours (`SESSION_MAX_AGE_SECONDS`; Starlette's default is 14 days). Disabled users are rechecked on every request. Secret stays in env (`SESSION_SECRET`); Render generates it.
+- **Session** is a signed cookie carrying `user_id` / `tenant_id` / `role`, valid for 12 hours from the sign-in (`SESSION_MAX_AGE_SECONDS`; Starlette's default is 14 days). Signing out puts a hash of the session in `ended_sessions`, so copies of the cookie stop working too. Disabled users are rechecked on every request. Secret stays in env (`SESSION_SECRET`); Render generates it.
 - **Stored AI keys** are encrypted with `DATA_ENCRYPTION_KEY`, not the session secret, so rotating one doesn't break or expose the other. Values from before the split still decrypt.
 
 ## What I already do

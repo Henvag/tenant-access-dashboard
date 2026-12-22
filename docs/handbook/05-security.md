@@ -46,7 +46,8 @@ without RLS and without a line here. Every API query on these tables filters on
 
 Tables without a `tenant_id` are shared by all companies and have nothing to scope:
 `tenants` (read by domain and id at sign-in), `signing_keys` (the OIDC token key, one
-for everyone), `mcp_clients` (MCP clients registered once for all companies) and
+for everyone), `mcp_clients` (MCP clients registered once for all companies),
+`ended_sessions` (hashes of signed-out sessions, checked before the company is known) and
 `alembic_version`.
 
 ## AI and MCP rules
@@ -65,6 +66,16 @@ for everyone), `mcp_clients` (MCP clients registered once for all companies) and
 - Ask answers never load images, for the same reason.
 - Anyone can register an MCP client and call it "Claude". The consent page goes by the
   return address: unknown ones get a warning and a box to tick. See [mcp.md](../mcp.md).
+
+## Sessions and limits
+
+- A session ends 12 hours after the sign-in, or at sign-out, also for copies of the cookie
+  (`app/auth/session.py`). Read the session with `read_login_session`, never straight from
+  the cookie.
+- An AI tool's refresh token works once. If an old one comes back more than a minute later,
+  someone may have copied it, so the connection ends and the audit log says why.
+- Does something have a limit per company? Call `lock_tenant` (`app/auth/rls.py`) before
+  counting, or requests sent at the same moment get past it.
 
 ## Logos and invite links
 
@@ -103,6 +114,7 @@ addresses, and connects to exactly that address (blocks SSRF and DNS rebinding).
 | 2026-10-31 | Security review (code and production setup) | RLS was off in production because the app used `neondb_owner` (has BYPASSRLS). Fixed same day with the `tenant_app` role and a start-up guard (PR #4). nOAuth and open company creation fixed (PR #6). Encryption key split, real client IP, 12 hour sessions (PR #8). |
 | 2026-11-29 | MCP hardening | Approval for AI deactivation (PR #62), per-token tool limits (PR #63), audit hash chain (PR #64), approval as a company setting (PR #65). |
 | 2026-11-29 | End-to-end security test on a staging copy | No cross-company leak. Ten fixes (SSRF, per-company SAML certificate, more personal mail domains, Ask images, body size cap and more), PR #66. Report: [security-test-2026-11.md](../security-test-2026-11.md). |
+| 2026-12-22 | Deeper security test on a local copy: races, copied cookies and keys, odd input | No cross-company leak. Eight fixes, three of them medium (sign-out, session limit, reused refresh tokens). Report: [security-test-2026-12.md](../security-test-2026-12.md). |
 
 ## Known open items
 

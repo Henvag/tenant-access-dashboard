@@ -78,7 +78,8 @@ The app refuses to start in production if its role can bypass RLS. See
 1. A person picks Google or Microsoft. Only a verified email counts.
 2. The email's domain decides the company. Gmail/Outlook-type addresses get a private
    workspace each.
-3. A signed session cookie (12 hours) holds the person and company.
+3. A signed session cookie holds the person and company. It ends 12 hours after the
+   sign-in, or at sign-out (the server remembers signed-out sessions).
 4. When an app (Grafana, Slack) sends the person to us, we check the session, the
    company, whether they are switched off, and the app's access rule, then issue an
    OIDC token or a signed SAML response. Every result is audited.

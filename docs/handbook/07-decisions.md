@@ -89,6 +89,11 @@ Format: **date, decision.** Why. (Link if there is one.)
   Inline styles stay allowed, since the prerendered pages use them.
 - **2026-11-29, load test later, on a separate Render copy,** never on production, after
   Render is paid.
+- **2026-12-22, signing out is remembered on the server.** A signed cookie alone cannot be
+  called back, so a copy kept working. We store only a hash of the session, and look it up
+  on each request, instead of moving whole sessions into the database.
+- **2026-12-22, a reused refresh token ends the AI tool's connection,** after a minute of
+  leeway for tools that send the same request twice.
 
 ## Marketing and analytics
 
