@@ -59,7 +59,7 @@ export const PRIVACY_COPY: Record<Lang, Copy> = {
     ],
     storeNote: "We never see or store passwords. There are no tracking or advertising cookies. One sign-in cookie keeps you signed in and expires after 12 hours. We count visits with Cloudflare Web Analytics, which uses no cookies and stores nothing on your device. It sees the page, the site you came from, your country and browser type, and does not identify you or follow you to other sites. Fonts are served from tenantaccess.me, not Google.",
     whereTitle: "Where it is stored",
-    where: "The service runs on Render and the database on Neon, both in Oregon, USA (AWS us-west-2). Traffic to tenantaccess.me passes through Cloudflare. This means data is stored outside the EU and EEA today. Render, Neon and Cloudflare are certified under the EU-US Data Privacy Framework, which the EU has approved for transfers to the USA. Their data processing agreements also include the EU standard contractual clauses, which apply if the framework falls away.",
+    where: "The service runs on Render and the database on Neon, both in Frankfurt, Germany (AWS eu-central-1), so data is stored inside the EU. Traffic to tenantaccess.me passes through Cloudflare's global network, and Ask runs on Cloudflare too. Render, Neon and Cloudflare are American companies, so data can still be handled outside the EEA, for example when they give support. They are certified under the EU-US Data Privacy Framework, which the EU has approved for transfers to the USA. Their data processing agreements also include the EU standard contractual clauses, which apply if the framework falls away.",
     whoTitle: "Who else handles it",
     whoHead: ["Company", "What for", "When"],
     who: [
@@ -100,7 +100,7 @@ export const PRIVACY_COPY: Record<Lang, Copy> = {
     ],
     storeNote: "Vi ser og lagrer aldri passord. Det finnes ingen sporings- eller reklamekapsler. En innloggingskapsel holder deg innlogget og utløper etter 12 timer. Vi teller besøk med Cloudflare Web Analytics, som ikke bruker kapsler og ikke lagrer noe på enheten din. Den ser siden, nettstedet du kom fra, landet og nettlesertypen din, og identifiserer deg ikke eller følger deg til andre nettsteder. Skrifttypene leveres fra tenantaccess.me, ikke Google.",
     whereTitle: "Hvor det lagres",
-    where: "Tjenesten kjører hos Render og databasen hos Neon, begge i Oregon, USA (AWS us-west-2). Trafikk til tenantaccess.me går gjennom Cloudflare. Det betyr at opplysningene i dag lagres utenfor EU og EØS. Render, Neon og Cloudflare er sertifisert under EU-US Data Privacy Framework, som EU har godkjent for overføring til USA. Databehandleravtalene deres inneholder også EUs standardavtaler (standard contractual clauses), som gjelder hvis rammeverket faller bort.",
+    where: "Tjenesten kjører hos Render og databasen hos Neon, begge i Frankfurt i Tyskland (AWS eu-central-1), så opplysningene lagres i EU. Trafikk til tenantaccess.me går gjennom det globale nettverket til Cloudflare, og Spør kjører også hos Cloudflare. Render, Neon og Cloudflare er amerikanske selskaper, så opplysninger kan likevel behandles utenfor EØS, for eksempel når de gir brukerstøtte. De er sertifisert under EU-US Data Privacy Framework, som EU har godkjent for overføring til USA. Databehandleravtalene deres inneholder også EUs standardavtaler (standard contractual clauses), som gjelder hvis rammeverket faller bort.",
     whoTitle: "Hvem andre som behandler det",
     whoHead: ["Selskap", "Til hva", "Når"],
     who: [

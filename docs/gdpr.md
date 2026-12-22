@@ -16,11 +16,13 @@ Operator: Teknologihjelpen (ENK, Norway, org. no. 829 416 042). Contact for priv
 
 ## Subprocessors
 
-Listed on the privacy page. Today: Render (service), Neon (database), both AWS us-west-2 in Oregon, USA; Cloudflare (DNS, proxy, analytics); Google and Microsoft (sign-in); Stripe (payments); OpenAI, Anthropic or Google only when a company adds its own AI key.
+Listed on the privacy page. Today: Render (service), Neon (database), both AWS eu-central-1 in Frankfurt, Germany, since 22 December 2026; Cloudflare (DNS, proxy, analytics); Google and Microsoft (sign-in); Stripe (payments); OpenAI, Anthropic or Google only when a company adds its own AI key.
 
 Before adding a new one: update the privacy page in both languages in the same pull request, and tell paying customers ahead of the change, as the data processing agreement requires.
 
 ### Transfers to the USA
+
+The data is stored in Frankfurt, but these vendors are American and may handle data from the USA, for example for support.
 
 Checked 22 December 2026. Check again once a year, and when the EU-US Data Privacy Framework (DPF) is in the news.
 
@@ -71,4 +73,4 @@ A breach is any event where personal data is lost, changed, exposed or made unav
 The data processing agreement is published at /dpa and /databehandleravtale (`frontend/src/DpaPage.tsx`) and has not been read by a lawyer yet. Other gaps:
 
 - The DPA does not mention the 12 month limit on audit events or the company data download yet. Changing it takes 30 days' notice by email to every company owner (DPA 7.3). The first automatic deletion can happen at the end of November 2027, so there is time.
-- Data is hosted in the USA (a decision, see the [decision log](handbook/07-decisions.md)).
+- Data is hosted in Frankfurt since 22 December 2026 (see the [decision log](handbook/07-decisions.md)). The move was made without the 30 days' notice in DPA 3.4 and 5.3. The old database in Oregon still holds a copy from the day of the move until it is deleted.
