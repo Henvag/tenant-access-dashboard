@@ -4843,7 +4843,7 @@ a.tile:active {
   flex-wrap: wrap;
 }
 
-/* ---------- Guides (/no/guider) ---------- */
+/* ---------- Guides (/no/guider) and comparisons (/compare) ---------- */
 .guide-crumb {
   font-size: 0.875rem;
   margin: 0 0 0.5rem;
@@ -4889,6 +4889,32 @@ a.tile:active {
   background: none;
   padding: 0;
   overflow-wrap: normal;
+}
+
+.guide-table {
+  margin: 0 0 1rem;
+  overflow-x: auto;
+}
+
+.guide-table table {
+  width: 100%;
+  min-width: 36rem;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.guide-table th,
+.guide-table td {
+  padding: 0.625rem 1rem 0.625rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.guide-table th,
+.guide-table td:first-child {
+  font-weight: 600;
 }
 
 .guide-list {

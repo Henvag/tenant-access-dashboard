@@ -15,8 +15,10 @@ Only these exact addresses (see `wrangler.toml`):
 | `/dpa`, `/databehandleravtale` | Data processing agreement in English and Norwegian |
 | `/terms`, `/vilkar` | Terms of service in English and Norwegian |
 | `/no/guider`, `/no/guider/<slug>` | Norwegian guides and their list (frontend/src/guides.ts) |
+| `/compare`, `/compare/<slug>` | English comparison pages and their list (same file) |
 | `/billing/plans` | The public price list the front page shows |
 | `/robots.txt`, `/sitemap.xml` | For search engines, so Google never gets a 503 from a sleeping Render |
+| `/llms.txt` | Short list of the main pages, for AI assistants and coding agents |
 | `/favicon.ico`, `/favicon.svg`, `/icon.svg`, `/icon-48.png`, `/icon-96.png`, `/icon-192.png`, `/apple-touch-icon.png` | The site icon, so Google's search results get the real logo instead of a 503 |
 | `/assets/*` | Scripts, styles, fonts and images (videos are passed to Render) |
 

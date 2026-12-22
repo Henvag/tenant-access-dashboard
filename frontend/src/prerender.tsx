@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import DpaPage, { DPA_COPY } from "./DpaPage";
 import GuidePage from "./GuidePage";
-import { Guide } from "./guides";
+import { GuideMatch } from "./guides";
 import { Lang, LanguageProvider, pageTitle, translate } from "./i18n";
 import Landing, { FAQ, MAKER_URL } from "./Landing";
 import NotFoundPage from "./NotFoundPage";
@@ -11,7 +11,7 @@ import { PageId } from "./routes";
 import TermsPage, { TERMS_COPY } from "./TermsPage";
 
 export { PAGE_PATHS } from "./routes";
-export { GUIDES, GUIDES_INDEX, GUIDES_PATH, guidePath, guideTitle } from "./guides";
+export { ALL_GUIDE_PAGES, guidePath, guideTitle } from "./guides";
 
 /**
  * Build-time entry used by scripts/prerender.mjs. It draws each public page the way the
@@ -56,12 +56,12 @@ export function previewDescription(lang: Lang): string {
   return translate(lang, "landing.title");
 }
 
-/** A Norwegian guide, or the guide list when guide is null. */
-export function renderGuide(guide: Guide | null): string {
+/** A guide or comparison, or the list of them when guide is null. */
+export function renderGuide(page: GuideMatch): string {
   return renderToString(
     <StrictMode>
-      <LanguageProvider initialLang="no">
-        <GuidePage guide={guide} />
+      <LanguageProvider initialLang={page.collection.lang}>
+        <GuidePage {...page} />
       </LanguageProvider>
     </StrictMode>,
   );
@@ -69,6 +69,13 @@ export function renderGuide(guide: Guide | null): string {
 
 
 const ORIGIN = "https://tenantaccess.me";
+
+/** The one sentence that says which Tenant Access this is. The same words are in the FAQ,
+ * README, GitHub description, llms.txt and comparison pages; change them together. */
+const IDENTITY: Record<Lang, string> = {
+  en: "Tenant Access (tenantaccess.me) is sign-in and access control for self-hosted tools, made by Teknologihjelpen in Bergen, Norway.",
+  no: "Tenant Access (tenantaccess.me) er innlogging og tilgangsstyring for verktøy dere drifter selv, laget av Teknologihjelpen i Bergen.",
+};
 
 /**
  * schema.org facts for the front page, written into a JSON-LD script tag by
@@ -96,7 +103,7 @@ export function structuredData(lang: Lang): object {
     "@id": `${ORIGIN}/#software`,
     name: "Tenant Access",
     url: `${ORIGIN}/`,
-    description: pageDescription("home", lang),
+    description: IDENTITY[lang],
     applicationCategory: "SecurityApplication",
     operatingSystem: "Web",
     inLanguage: ["en", "nb"],
