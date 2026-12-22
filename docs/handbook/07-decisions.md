@@ -62,6 +62,11 @@ Format: **date, decision.** Why. (Link if there is one.)
   forced RLS (migration 034). Invite, domain, membership, client lookup and outbox tables
   are read before a company is known or by workers across companies, so they rely on
   `tenant_id` filters instead. List and reasons: [5. Security](05-security.md#tables-without-rls).
+- **2026-12-22, unknown AI tools get a warning instead of being blocked.** Only Claude,
+  ChatGPT and Cursor callback addresses count as known. Blocking the rest would shut out
+  new tools; the warning, read only by default and a box to tick stop a quick wrong click.
+- **2026-12-22, company invite links last 30 days,** counted from when they were made, so
+  no database change was needed. Links older than that stopped working on release.
 - **2026-11-29, load test later, on a separate Render copy,** never on production, after
   Render is paid.
 

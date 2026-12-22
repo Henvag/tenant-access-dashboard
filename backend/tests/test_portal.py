@@ -1,10 +1,9 @@
-"""Rules for logos, logout tokens, and workspace Ask."""
+"""Rules for logout tokens, and workspace Ask."""
 
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
 from joserfc import jwt
 from joserfc.jwk import RSAKey
 from pydantic import ValidationError
@@ -13,7 +12,6 @@ from app.agents.context import topics_for, workspace_briefing
 from app.agents.providers import anthropic_payload, google_payload, openai_payload
 from app.agents.secrets import decrypt_secret, encrypt_secret, key_hint
 from app.api.ask import AskConfigIn
-from app.api.company import _accept_logo
 from app.models import UserRole
 from app.oauth.keys import _generate
 from app.oauth.logout import _LOGOUT_EVENT, _logout_token
@@ -148,17 +146,6 @@ async def test_question_aware_briefing_skips_heavy_sections() -> None:
     people_q = await workspace_briefing(_FakeDb(), admin, "Who is the owner?")
     assert "People (up to" in people_q
     assert "Recent activity" not in people_q
-
-
-def test_logo_rejects_script_and_oversized_files() -> None:
-    png = _accept_logo("image/png", b"\x89PNG")
-    assert png == "image/png"
-    with pytest.raises(HTTPException) as script:
-        _accept_logo("image/svg+xml", b"<svg><script>alert(1)</script></svg>")
-    assert script.value.detail == "logo_type"
-    with pytest.raises(HTTPException) as huge:
-        _accept_logo("image/jpeg", b"x" * 200_001)
-    assert huge.value.detail == "logo_too_large"
 
 
 def test_logout_url_must_be_https() -> None:

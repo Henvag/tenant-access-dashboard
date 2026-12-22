@@ -7,26 +7,19 @@ import logging
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
 from pydantic import BaseModel
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_admin
+from app.api.invites import open_invite
 from app.auth.deletion import delete_company
 from app.billing import stripe_service
 from app.db import get_db
 from app.demo import is_demo_tenant
-from app.models import CompanyInviteToken, Tenant, User
+from app.logo import SVG, LogoError, accept_logo, clean_svg
+from app.models import Tenant, User
 
 router = APIRouter(tags=["company"])
 logger = logging.getLogger("app.company")
-
-MAX_LOGO_BYTES = 200_000
-ALLOWED_TYPES = {
-    "image/png": "image/png",
-    "image/jpeg": "image/jpeg",
-    "image/webp": "image/webp",
-    "image/svg+xml": "image/svg+xml",
-}
 
 
 def _require_owner(user: User) -> None:
@@ -38,28 +31,25 @@ def _require_owner(user: User) -> None:
 def _logo_response(tenant: Tenant) -> Response:
     if not tenant.logo_bytes or not tenant.logo_media_type:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="logo_not_found")
+    content = bytes(tenant.logo_bytes)
+    if tenant.logo_media_type == SVG:
+        # Again on the way out, for logos stored before the rules in app/logo.py.
+        try:
+            content = clean_svg(content)
+        except LogoError:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="logo_not_found"
+            ) from None
     return Response(
-        content=bytes(tenant.logo_bytes),
+        content=content,
         media_type=tenant.logo_media_type,
         headers={
             "Cache-Control": "private, max-age=60",
             "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "sandbox; default-src 'none'",
+            # An SVG opened by its own address: no scripts, no outside files.
+            "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
         },
     )
-
-
-def _accept_logo(content_type: str | None, data: bytes) -> str:
-    media = (content_type or "").split(";")[0].strip().lower()
-    if media not in ALLOWED_TYPES:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="logo_type")
-    if not data or len(data) > MAX_LOGO_BYTES:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="logo_too_large")
-    if media == "image/svg+xml":
-        lowered = data.lower()
-        if b"<script" in lowered or b"javascript:" in lowered:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="logo_type")
-    return ALLOWED_TYPES[media]
 
 
 @router.get("/company/logo")
@@ -81,7 +71,10 @@ async def upload_logo(
 ) -> Response:
     _require_owner(user)
     data = await file.read()
-    media = _accept_logo(file.content_type, data)
+    try:
+        media, data = accept_logo(data)
+    except LogoError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from None
     tenant = await db.get(Tenant, user.tenant_id)
     if tenant is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="tenant_missing")
@@ -108,11 +101,7 @@ async def clear_logo(
 
 @router.get("/public/invites/{token}/logo")
 async def public_invite_logo(token: str, db: AsyncSession = Depends(get_db)) -> Response:
-    if not token or len(token) > 64:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="invite_not_found")
-    row = await db.scalar(select(CompanyInviteToken).where(CompanyInviteToken.token == token))
-    if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="invite_not_found")
+    row = await open_invite(db, token)
     tenant = await db.get(Tenant, row.tenant_id)
     if tenant is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="invite_not_found")
