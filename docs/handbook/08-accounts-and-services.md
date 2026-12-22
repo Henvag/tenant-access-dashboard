@@ -25,7 +25,7 @@ give them their own login where the service allows it, rather than sharing one.
 | Claude connector directory | Tenant Access listed as a community MCP connector | Live since 2026-11-29 |
 | OpenAI app/plugin directory | Listing for ChatGPT and Codex | Prepared, not submitted |
 | mcpserver.no | Norwegian MCP server list | Asked to be listed on 2026-11-29 |
-| MCP Registry | The public list many MCP directories copy from. Entry in `server.json`, published by hand with the GitHub Action "Publish to MCP Registry" | Prepared 2026-12-22, not published |
+| MCP Registry | The public list many MCP directories copy from. Entry in `server.json`, published by hand with the GitHub Action "Publish to MCP Registry" | Published 2026-12-22 as `io.github.Henvag/tenant-access`, version 1.2.0 |
 | Google Search Console | Search indexing for tenantaccess.me | Set up 2026-11-27, sitemap accepted |
 | Bing Webmaster Tools | Same, imported from Search Console | Set up 2026-11-27 |
 
