@@ -21,7 +21,7 @@ from app.auth.identity import (
     upsert_user_from_oidc,
     write_login_session,
 )
-from app.auth.oidc import PROVIDERS
+from app.auth.oidc import PROVIDERS, microsoft_claims_options
 from app.auth.partners import (
     PartnerError,
     companies_for_identity,
@@ -49,15 +49,6 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 # tenant is created for the verified email domain once the IdP confirms it.
 SIGNUP_COMPANY_KEY = "signup_company"
 MAX_COMPANY_NAME = 200
-
-
-def _microsoft_claims_options() -> dict:
-    # /common and /consumers mint tokens whose iss is the real tenant GUID.
-    return {
-        "iss": {"essential": True},
-        "aud": {"essential": True, "value": settings.entra_client_id},
-        "exp": {"essential": True},
-    }
 
 
 def _frontend_redirect(*, error: str | None = None) -> RedirectResponse:
@@ -134,7 +125,7 @@ async def callback(
         if provider == "microsoft":
             token = await client.authorize_access_token(
                 request,
-                claims_options=_microsoft_claims_options(),
+                claims_options=microsoft_claims_options(settings.entra_client_id),
             )
         else:
             token = await client.authorize_access_token(request)
