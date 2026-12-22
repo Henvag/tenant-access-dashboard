@@ -49,6 +49,7 @@ OPEN_ACCOUNT = ("active", "pending", "failed")
 OFFBOARD_RESULTS = {
     "logged_out": "signed out",
     "suspended": "account suspended",
+    "already_suspended": "account was already suspended",
     "no_account": "had no account there",
     "failed": "sign-out failed, check by hand",
     "not_supported": "app has no sign-out; its own session runs out by itself",

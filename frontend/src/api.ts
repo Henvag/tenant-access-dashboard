@@ -121,6 +121,7 @@ export type AuditEvent = {
 export type OffboardResult =
   | "logged_out"
   | "suspended"
+  | "already_suspended"
   | "restored"
   | "no_account"
   | "failed"

@@ -217,7 +217,9 @@ def offboarding_details(actor: User, apps: list[dict[str, str]]) -> dict:
         "by": actor.email,
         "apps": apps,
         "logout_notified": sum(
-            1 for a in apps if a["result"] in (LOGGED_OUT, connectors.SUSPENDED)
+            1
+            for a in apps
+            if a["result"] in (LOGGED_OUT, connectors.SUSPENDED, connectors.ALREADY_SUSPENDED)
         ),
         "logout_failed": sum(1 for a in apps if a["result"] == LOGOUT_FAILED),
     }

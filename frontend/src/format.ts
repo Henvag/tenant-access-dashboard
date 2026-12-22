@@ -45,6 +45,7 @@ const API_ERROR_KEYS: Record<string, TKey> = {
   signout_dns_failed: "error.signout_dns_failed",
   signout_unreachable: "error.signout_unreachable",
   signout_key_rejected: "error.signout_key_rejected",
+  signout_key_read_only: "error.signout_key_read_only",
   signout_not_admin: "error.signout_not_admin",
   signout_app_error: "error.signout_app_error",
   provision_key_rejected: "error.provision_key_rejected",

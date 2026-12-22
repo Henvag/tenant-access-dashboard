@@ -65,8 +65,9 @@ the front page footer. The privacy page and data processing agreement name it in
 
 ## What it is not (yet)
 
-- Not tried against a paying Slack workspace, real SAML service providers, or live
-  sign-out connectors. Those are tested with simulated APIs only.
+- Not tried against a paying Slack workspace: Slack is tested with a simulated API only.
+  SAML and the sign-out connectors work against real apps on a test machine, but no
+  customer has used them yet.
 - No device management, no on-prem Active Directory, no BankID.
 - Hosted on free plans, so the server sleeps when idle (see
   [4. Runbooks](04-runbooks.md#site-is-slow-or-shows-application-loading)).
