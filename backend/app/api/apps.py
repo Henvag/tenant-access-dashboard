@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_admin
 from app.auth.audit import record_app_event
+from app.auth.rls import lock_tenant
 from app.config import settings
 from app.db import get_db
 from app.billing.plans import limits_for_tenant
@@ -194,6 +195,8 @@ async def create_app(
     admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> AppCreatedOut:
+    # One at a time per company, or parallel requests would all pass the count below.
+    await lock_tenant(db, admin.tenant_id)
     count = (
         await db.scalar(
             select(func.count())

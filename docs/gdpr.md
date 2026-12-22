@@ -46,7 +46,8 @@ The DPF is valid today but contested. The EU General Court upheld it on 3 Septem
 | Webhook deliveries | 30 days, cleaned daily while the server is up |
 | Auth codes | Purged 10 minutes after expiry |
 | Partner invites | 7 days valid; expired rows are replaced on the next invite |
-| Session cookie | 12 hours |
+| Session cookie | 12 hours after the sign-in |
+| Signed-out sessions | A hash of the session id, no person or company. Useless after 12 hours, and removed at the next sign-out after that. |
 | Ask and agent conversations | Not stored |
 | Render logs | Render's own retention. Request logs hold method, path, status and timing, no IP or email. |
 

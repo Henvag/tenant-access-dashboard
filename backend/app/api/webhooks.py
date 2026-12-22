@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.secrets import encrypt_secret
 from app.api.deps import require_admin
 from app.auth.audit import record_admin_event
+from app.auth.rls import lock_tenant
 from app.db import get_db
 from app.models import AuditEventType, User, WebhookDelivery, WebhookEndpoint
 from app.webhooks.service import (
@@ -125,6 +126,8 @@ async def create_webhook(
             )
         event_types = sorted(set(body.event_types))
 
+    # One at a time per company, or parallel requests would all pass the count below.
+    await lock_tenant(db, admin.tenant_id)
     count = await db.scalar(
         select(func.count())
         .select_from(WebhookEndpoint)

@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.rls import set_tenant_rls
+from app.auth.rls import lock_tenant, set_tenant_rls
 from app.models import (
     AuditEventType,
     IdentityMembership,
@@ -141,6 +141,7 @@ async def join_partner_companies(
         )
         if same_address is not None:
             continue
+        await lock_tenant(session, invite.tenant_id)
         if await count_outside_admins(session, invite.tenant_id) >= MAX_OUTSIDE_ADMINS:
             continue
         user = User(

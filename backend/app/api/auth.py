@@ -19,7 +19,6 @@ from app.auth.identity import (
     is_managed_account,
     microsoft_verified_email,
     upsert_user_from_oidc,
-    write_login_session,
 )
 from app.auth.oidc import PROVIDERS, microsoft_claims_options
 from app.auth.partners import (
@@ -29,6 +28,7 @@ from app.auth.partners import (
     join_partner_companies,
     switch_company,
 )
+from app.auth.session import end_login_session, write_login_session
 from app.config import settings
 from app.db import get_db
 from app.demo import (
@@ -334,11 +334,11 @@ async def switch(
     # A parked app sign-in belonged to the previous company; drop it.
     for key in PENDING_KEYS:
         request.session.pop(key, None)
-    write_login_session(request.session, target)
+    write_login_session(request.session, target, same_sign_in=True)
     return {"tenant_id": str(target.tenant_id)}
 
 
 @router.get("/logout")
-async def logout(request: Request):
-    request.session.clear()
+async def logout(request: Request, db: AsyncSession = Depends(get_db)):
+    await end_login_session(db, request.session)
     return _frontend_redirect()

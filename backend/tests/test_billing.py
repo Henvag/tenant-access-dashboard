@@ -16,6 +16,7 @@ from app.config import settings
 from app.db import get_db
 from app.models import IdentityProvider, Tenant, TenantPlan, User, UserRole
 from app.oauth import keys
+from tests.conftest import session_payload
 
 
 def _session_cookie(user: User) -> str:
@@ -24,11 +25,7 @@ def _session_cookie(user: User) -> str:
 
     from itsdangerous import TimestampSigner
 
-    payload = {
-        "user_id": str(user.id),
-        "tenant_id": str(user.tenant_id),
-        "role": user.role.value,
-    }
+    payload = session_payload(user)
     data = base64.b64encode(json.dumps(payload).encode())
     return TimestampSigner(settings.session_secret).sign(data).decode()
 

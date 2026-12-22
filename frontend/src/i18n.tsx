@@ -830,6 +830,8 @@ const en = {
   "audit.aiToolConnectedDetail": "Connected {name} by signing in",
   "audit.aiToolRevoked": "AI tool revoked",
   "audit.aiToolRevokedDetail": "Revoked the token for {name}",
+  "audit.aiToolReusedDetail":
+    "An old key for {name} was used again, so it may have been copied. The connection was ended. Connect again if you still use it.",
   "audit.aiToolUsed": "AI tool used",
   "audit.aiToolUsedDetail": "{name} used {tool}",
   "audit.aiActionRequested": "AI tool asked for a change",
@@ -1806,6 +1808,8 @@ const no: Record<TKey, string> = {
   "audit.aiToolConnectedDetail": "Koblet til {name} ved å logge inn",
   "audit.aiToolRevoked": "KI-verktøy trukket tilbake",
   "audit.aiToolRevokedDetail": "Trakk tilbake nøkkelen for {name}",
+  "audit.aiToolReusedDetail":
+    "En gammel nøkkel for {name} ble brukt på nytt, så den kan være kopiert. Tilkoblingen ble avsluttet. Koble til igjen hvis du fortsatt bruker den.",
   "audit.aiToolUsed": "KI-verktøy brukt",
   "audit.aiToolUsedDetail": "{name} brukte {tool}",
   "audit.aiActionRequested": "KI-verktøy ba om en endring",

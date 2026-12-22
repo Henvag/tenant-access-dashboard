@@ -44,11 +44,11 @@ def verify_secret(secret: str, secret_hash: str) -> bool:
 
 
 def pkce_matches(verifier: str, challenge: str, method: str) -> bool:
-    if method != "S256" or not (43 <= len(verifier) <= 128):
+    if method != "S256" or not (43 <= len(verifier) <= 128) or not verifier.isascii():
         return False
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
     expected = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
-    return hmac.compare_digest(expected, challenge)
+    return hmac.compare_digest(expected.encode(), challenge.encode())
 
 
 # ---------- access decisions ----------

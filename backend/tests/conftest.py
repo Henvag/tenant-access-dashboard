@@ -1,7 +1,9 @@
 import asyncio
 import os
+import secrets
 import subprocess
 import sys
+import time
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -120,3 +122,15 @@ async def app_engine(prepared_database: None) -> AsyncIterator[AsyncEngine]:
 @pytest.fixture
 def app_session_factory(app_engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(app_engine, expire_on_commit=False, class_=AsyncSession)
+
+
+def session_payload(user, **extra) -> dict:
+    """What the sign-in cookie holds for ``user``, for tests that make their own cookie."""
+    return {
+        "user_id": str(user.id),
+        "tenant_id": str(user.tenant_id),
+        "role": user.role.value,
+        "sid": secrets.token_urlsafe(24),
+        "signed_in_at": int(time.time()),
+        **extra,
+    }

@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.oauth import _frontend, _resolve_client
 from app.auth.audit import record_app_event
-from app.auth.identity import read_login_session
+from app.auth.session import read_login_session
 from app.config import settings
 from app.db import get_db
 from app.models import AuditEventType, IdentityProvider, OAuthClient, Tenant, User
@@ -195,7 +195,7 @@ async def _complete(
     client: OAuthClient,
     pending: dict,
 ):
-    identities = read_login_session(request.session)
+    identities = await read_login_session(db, request.session)
     if identities is None:
         return _park(request, client, pending)
     session_user_id, session_tenant_id = identities

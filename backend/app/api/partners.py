@@ -25,7 +25,7 @@ from app.auth.partners import (
     count_open_invites,
     count_outside_admins,
 )
-from app.auth.rls import set_tenant_rls
+from app.auth.rls import lock_tenant, set_tenant_rls
 from app.db import get_db
 from app.models import AuditEventType, PartnerInvite, TenantDomain, User
 
@@ -134,6 +134,8 @@ async def create_invite(
     if member is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="already_member")
 
+    # One at a time per company, or parallel requests would all pass the count below.
+    await lock_tenant(db, tenant.id)
     used = await count_outside_admins(db, tenant.id) + await count_open_invites(db, tenant.id)
     if used >= MAX_OUTSIDE_ADMINS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="outside_admin_limit")

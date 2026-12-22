@@ -29,6 +29,7 @@ from app.models import (
     UserRole,
 )
 from app.oauth import keys, logout
+from tests.conftest import session_payload
 
 
 
@@ -39,7 +40,7 @@ READ_TOOLS = {
 
 
 def _cookie(user: User) -> dict[str, str]:
-    payload = {"user_id": str(user.id), "tenant_id": str(user.tenant_id), "role": user.role.value}
+    payload = session_payload(user)
     data = base64.b64encode(json.dumps(payload).encode())
     return {"session": TimestampSigner(settings.session_secret).sign(data).decode()}
 

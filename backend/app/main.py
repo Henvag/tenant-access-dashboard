@@ -36,6 +36,7 @@ from app.api.users import router as users_router
 from app.api.webhooks import router as webhooks_router
 from app.auth.oidc import create_oauth
 from app.body_limit import BodyLimitMiddleware
+from app.bad_input import add_bad_input_handler
 from app.config import STATIC_DIR, settings
 from app.db import SessionLocal, engine
 from app.demo import enforce_demo_read_only
@@ -106,6 +107,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestIdMiddleware)
 # Outermost, so an oversized body is refused before any other layer reads it.
 app.add_middleware(BodyLimitMiddleware)
+add_bad_input_handler(app)
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(audit_router)
@@ -223,8 +225,12 @@ def mount_frontend(app: FastAPI, static_dir: Path) -> None:
         page = full_path.strip("/")
         if page in PAGES:
             return FileResponse(page_file(page), headers=index_headers)
-        candidate = (static_dir / full_path).resolve()
-        if candidate.is_relative_to(static_root) and candidate.is_file():
+        try:
+            candidate = (static_dir / full_path).resolve()
+            found = candidate.is_relative_to(static_root) and candidate.is_file()
+        except (OSError, ValueError):  # a name too long, or with a NUL character
+            found = False
+        if found:
             is_page = candidate.suffix == ".html"
             return FileResponse(candidate, headers=index_headers if is_page else None)
         # A real 404, so search engines don't index unknown addresses as the front page.
