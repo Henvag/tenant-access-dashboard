@@ -18,6 +18,10 @@ Format: **date, decision.** Why. (Link if there is one.)
 - **2026-11-01, stay hosted in Oregon, USA.** Moving to the EU was considered and rejected.
   Do not pitch EU hosting. The privacy page and DPA state the US hosting and the transfer
   basis (standard contractual clauses).
+- **2026-12-22, move the app and database to Frankfurt (reverses 2026-11-01).** Few
+  customers yet, so the move is cheap now, and customer data ends up in the EU. App and
+  database move together: in a test with only the database moved, every request took over a second.
+  Until the switch is done, production is still in Oregon.
 - **2026-11-03, start-up preflight before migrations (PR #21).** After the
   `022_deletion` outage. A version only migrates after it has shown it can start.
 - **2026-11-26, no 24/7 pinger to keep Render awake.** The free hours are shared with
