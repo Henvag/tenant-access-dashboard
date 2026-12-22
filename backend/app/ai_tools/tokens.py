@@ -8,6 +8,7 @@ the token's hash. A token works only while its owner is an active admin.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.auth.rls import set_tenant_rls
+from app.config import settings
 from app.models import AiToolToken, Tenant, User, UserRole
 
 PREFIX = "ta_"
@@ -33,6 +35,30 @@ _TOUCH_EVERY = timedelta(minutes=1)
 
 def new_token(tenant_id: UUID, prefix: str = PREFIX) -> str:
     return f"{prefix}{tenant_id.hex}_{secrets.token_urlsafe(32)}"
+
+
+def new_refresh_token(tenant_id: UUID, connection_id: UUID) -> str:
+    """A refresh token that also names its connection, so that a used one still tells
+    which connection it belonged to (see ``connection_of``)."""
+    start = f"{connection_id.hex}{_connection_mark(connection_id)}"
+    return f"{REFRESH_PREFIX}{tenant_id.hex}_{start}{secrets.token_urlsafe(32)}"
+
+
+def connection_of(refresh_token: str) -> UUID | None:
+    """The connection a refresh token was made for, if we made it."""
+    start = refresh_token[len(REFRESH_PREFIX) :].partition("_")[2][:64]
+    try:
+        connection_id = UUID(hex=start[:32])
+    except ValueError:
+        return None
+    mark = _connection_mark(connection_id)
+    return connection_id if hmac.compare_digest(start[32:].encode(), mark.encode()) else None
+
+
+def _connection_mark(connection_id: UUID) -> str:
+    # Without it, anyone who knows a connection's id could get it revoked.
+    message = f"mcp-refresh:{connection_id.hex}".encode()
+    return hmac.new(settings.session_secret.encode(), message, hashlib.sha256).hexdigest()[:32]
 
 
 def hash_token(raw: str) -> str:

@@ -538,7 +538,7 @@ async def mcp_post(request: Request, db: AsyncSession = Depends(get_db)) -> Resp
 
     try:
         message = json.loads(await request.body())
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, RecursionError):
         return _rpc_error(None, PARSE_ERROR, "Parse error", 400)
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return _rpc_error(None, INVALID_REQUEST, "Send one JSON-RPC 2.0 message per request", 400)

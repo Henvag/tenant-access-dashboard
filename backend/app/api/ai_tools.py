@@ -23,6 +23,7 @@ from app.ai_tools.tokens import (
 )
 from app.api.deps import require_admin
 from app.auth.audit import record_admin_event
+from app.auth.rls import lock_tenant
 from app.config import settings
 from app.db import get_db
 from app.models import AiToolRequest, AiToolToken, AuditEventType, Tenant, User
@@ -202,6 +203,8 @@ async def create_ai_tool(
     admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> AiToolCreated:
+    # One at a time per company, or parallel requests would all pass the count below.
+    await lock_tenant(db, admin.tenant_id)
     active = await db.scalar(
         select(func.count())
         .select_from(AiToolToken)

@@ -28,12 +28,13 @@ from app.models import (
 )
 from app.webhooks import service, worker
 from app.webhooks.signing import new_secret, sign, verify
+from tests.conftest import session_payload
 
 pytestmark = pytest.mark.asyncio
 
 
 def _cookie(user: User) -> dict[str, str]:
-    payload = {"user_id": str(user.id), "tenant_id": str(user.tenant_id), "role": user.role.value}
+    payload = session_payload(user)
     data = base64.b64encode(json.dumps(payload).encode())
     return {"session": TimestampSigner(settings.session_secret).sign(data).decode()}
 

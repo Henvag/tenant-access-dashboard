@@ -348,7 +348,12 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         labelKey: "audit.aiToolRevoked",
         tone: "warn",
         reason: { text: name, tone: "neutral" },
-        sentence: t("audit.aiToolRevokedDetail", { name }),
+        sentence: t(
+          event.details?.reason === "refresh_reused"
+            ? "audit.aiToolReusedDetail"
+            : "audit.aiToolRevokedDetail",
+          { name },
+        ),
         warn: false,
       };
     }

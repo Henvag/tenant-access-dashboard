@@ -24,8 +24,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.audit import record_app_event
-from app.auth.identity import read_login_session
 from app.auth.rls import set_tenant_rls
+from app.auth.session import read_login_session
 from app.config import settings
 from app.db import get_db
 from app.models import (
@@ -171,7 +171,7 @@ async def authorize(request: Request, db: AsyncSession = Depends(get_db)):
         code_challenge_method = ""
 
 
-    identities = read_login_session(request.session)
+    identities = await read_login_session(db, request.session)
     if identities is None:
         # Park the full request; /auth/callback resumes it after sign-in.
         request.session.pop(PENDING_SAML_KEY, None)
@@ -425,7 +425,20 @@ async def userinfo(
         select(User).where(User.id == user_id, User.tenant_id == tenant_id)
     )
     tenant = await db.scalar(select(Tenant).where(Tenant.id == tenant_id))
-    if user is None or tenant is None or user.disabled:
+    client = await db.scalar(
+        select(OAuthClient).where(
+            OAuthClient.client_id == str(claims.get("client_id")),
+            OAuthClient.tenant_id == tenant_id,
+        )
+    )
+    # Checked on every call, so an app that is switched off or that the person lost
+    # access to stops getting answers before its token runs out.
+    if (
+        user is None
+        or tenant is None
+        or client is None
+        or await access_denial_reason(db, client=client, user=user) is not None
+    ):
         return _token_error("invalid_token", "user is no longer allowed to sign in", 401)
 
     response.headers["Cache-Control"] = "no-store"

@@ -76,7 +76,8 @@ def test_files_and_api_routes_still_answer(tmp_path: Path) -> None:
 
 def test_unknown_paths_are_a_real_404(tmp_path: Path) -> None:
     client = _client(_static(tmp_path))
-    for path in ["/nope", "/no/such/page", "/no/guider/finnes-ikke", "/../etc/passwd", "/assets/missing.js"]:
+    for path in ["/nope", "/no/such/page", "/no/guider/finnes-ikke", "/../etc/passwd", "/assets/missing.js",
+                 "/a%00b", "/" + "a" * 5000]:
         response = client.get(path)
         assert response.status_code == 404, path
     assert client.get("/nope").text == "not-found"

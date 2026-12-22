@@ -22,6 +22,7 @@ from app.config import settings
 from app.db import get_db
 from app.models import AuditEvent, AuditEventType, IdentityProvider, Tenant, User, UserRole
 from app.oauth import keys
+from tests.conftest import session_payload
 
 pytestmark = pytest.mark.asyncio
 
@@ -30,11 +31,7 @@ REDIRECT = "https://grafana.example.com/login/generic_oauth"
 
 def _session_cookie(user: User) -> str:
     """Forge the Starlette session cookie the same way SessionMiddleware does."""
-    payload = {
-        "user_id": str(user.id),
-        "tenant_id": str(user.tenant_id),
-        "role": user.role.value,
-    }
+    payload = session_payload(user)
     data = base64.b64encode(json.dumps(payload).encode())
     return TimestampSigner(settings.session_secret).sign(data).decode()
 
@@ -235,6 +232,18 @@ async def test_full_code_flow_with_grants(
         headers={"Authorization": f"Basic {basic}"},
     )
     assert again.status_code == 400 and again.json()["error"] == "invalid_grant"
+
+    # Losing access to the app stops the access token too, not only the next sign-in.
+    removed = await client.put(
+        f"/apps/{app['id']}/grants",
+        json={"user_ids": []},
+        cookies={"session": _session_cookie(admin)},
+    )
+    assert removed.status_code == 200
+    info = await client.get(
+        "/oauth/userinfo", headers={"Authorization": f"Bearer {tokens['access_token']}"}
+    )
+    assert info.status_code == 401
 
     # 7. Audit trail under the tenant.
     async with app_session_factory() as session:

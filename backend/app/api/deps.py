@@ -3,8 +3,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.auth.identity import read_login_session
 from app.auth.rls import set_tenant_rls
+from app.auth.session import read_login_session
 from app.db import get_db
 from app.models import User, UserRole
 
@@ -12,7 +12,7 @@ from app.models import User, UserRole
 async def get_current_user(
     request: Request, db: AsyncSession = Depends(get_db)
 ) -> User:
-    identities = read_login_session(request.session)
+    identities = await read_login_session(db, request.session)
     if identities is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="not_signed_in")
 

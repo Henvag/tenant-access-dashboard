@@ -95,6 +95,9 @@ def parse_authn_request(xml: bytes) -> AuthnRequest:
         root = etree.fromstring(xml, parser=_PARSER)
     except etree.XMLSyntaxError as exc:
         raise SamlError("saml_bad_request") from exc
+    # The check above misses other encodings, such as UTF-16.
+    if root.getroottree().docinfo.internalDTD is not None:
+        raise SamlError("saml_bad_request")
     if root.tag != f"{{{NS_SAMLP}}}AuthnRequest":
         raise SamlError("saml_bad_request")
     request_id = root.get("ID")

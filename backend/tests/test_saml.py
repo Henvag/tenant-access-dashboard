@@ -29,6 +29,7 @@ from app.saml import certs
 from app.saml.messages import encode_redirect
 from app.security_headers import csp_hash
 from tests.test_oidc_provider import _seed, _session_cookie, client  # noqa: F401
+from tests.conftest import session_payload
 
 pytestmark = pytest.mark.asyncio
 
@@ -44,7 +45,7 @@ def _fresh_cert():
 
 
 def _cookie(user: User, **extra) -> str:
-    payload = {"user_id": str(user.id), "tenant_id": str(user.tenant_id), "role": user.role.value}
+    payload = session_payload(user)
     payload.update(extra)
     data = base64.b64encode(json.dumps(payload).encode())
     return TimestampSigner(settings.session_secret).sign(data).decode()

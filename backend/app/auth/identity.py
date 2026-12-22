@@ -255,26 +255,3 @@ async def upsert_user_from_oidc(
         await schedule_person(session, user)
     await remember_membership(session, user)
     return user
-
-
-def write_login_session(session_data: dict, user: User) -> None:
-    # Keep a parked app sign-in (OpenID Connect or SAML) across re-login so SSO can resume.
-    from app.oauth.pending import PENDING_KEYS
-
-    pending = {key: session_data[key] for key in PENDING_KEYS if session_data.get(key)}
-    session_data.clear()
-    session_data["user_id"] = str(user.id)
-    session_data["tenant_id"] = str(user.tenant_id)
-    session_data["role"] = user.role.value
-    session_data.update(pending)
-
-
-def read_login_session(session_data: dict) -> tuple[UUID, UUID] | None:
-    user_id = session_data.get("user_id")
-    tenant_id = session_data.get("tenant_id")
-    if not user_id or not tenant_id:
-        return None
-    try:
-        return UUID(user_id), UUID(tenant_id)
-    except ValueError:
-        return None

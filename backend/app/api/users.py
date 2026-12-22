@@ -10,6 +10,7 @@ from app.auth.audit import record_admin_event, record_role_change, record_user_a
 from app.ai_tools.tokens import revoke_tokens_of
 from app.auth.deletion import forget_person
 from app.auth.partners import MAX_OUTSIDE_ADMINS, count_outside_admins
+from app.auth.rls import lock_tenant
 from app.db import get_db
 from app.models import AuditEventType, Tenant, User, UserRole
 from app.provisioning import service as provisioning
@@ -197,13 +198,13 @@ async def _apply_disabled(
         if revoked:
             details["ai_tools_revoked"] = revoked
     else:
-        if target.external and (
-            await count_outside_admins(db, actor.tenant_id) >= MAX_OUTSIDE_ADMINS
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="outside_admin_limit",
-            )
+        if target.external:
+            await lock_tenant(db, actor.tenant_id)
+            if await count_outside_admins(db, actor.tenant_id) >= MAX_OUTSIDE_ADMINS:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="outside_admin_limit",
+                )
         target.disabled_at = None
         details = {"by": actor.email}
         restored = await restore_app_access(db, target)

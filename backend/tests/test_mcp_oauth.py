@@ -23,12 +23,13 @@ from app.mcp.server import mcp_limiter
 from app.models import IdentityProvider, Tenant, User, UserRole
 from app.rate_limit import token_limiter
 from app.security_headers import csp_hash
+from tests.conftest import session_payload
 
 REDIRECT = "https://claude.ai/api/mcp/auth_callback"
 
 
 def _session_value(user: User) -> str:
-    payload = {"user_id": str(user.id), "tenant_id": str(user.tenant_id), "role": user.role.value}
+    payload = session_payload(user)
     data = base64.b64encode(json.dumps(payload).encode())
     return TimestampSigner(settings.session_secret).sign(data).decode()
 
