@@ -30,13 +30,18 @@ const PAGES = new Set([
   "/no/guider",
   "/no/guider/stenge-tilgang-ansatt-slutter",
   "/no/guider/grafana-innlogging-microsoft-365",
+  "/compare",
+  "/compare/cloudflare-access",
+  "/compare/entra-id-free",
+  "/compare/authentik-keycloak",
 ]);
-// Files search engines fetch. A 503 from a sleeping Render here makes Google treat the
+// Files search engines and AI assistants fetch. A 503 from a sleeping Render here makes Google treat the
 // whole site as blocked (robots.txt) or the sitemap as unreadable, and keeps showing an
 // old icon in search results (Google's favicon fetcher got the "Application loading" page).
 const CRAWLER_FILES = new Set([
   "/robots.txt",
   "/sitemap.xml",
+  "/llms.txt",
   "/favicon.ico",
   "/favicon.svg",
   "/icon.svg",

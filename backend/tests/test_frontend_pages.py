@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.main import mount_frontend
+from app.main import PAGES, mount_frontend
 
 
 def _static(tmp_path: Path, *, prerendered: bool = True) -> Path:
@@ -86,3 +86,17 @@ def test_build_without_prerender_still_draws_every_page(tmp_path: Path) -> None:
     assert client.get("/no").text == "home-en"
     assert client.get("/nope").status_code == 404
     assert client.get("/nope").text == "home-en"
+
+
+def test_every_page_is_listed_everywhere() -> None:
+    """A new page also has to be in the edge Worker (or it is slow and answers 503 while
+    Render sleeps) and in the sitemap (or search engines may not find it)."""
+    repo = Path(__file__).resolve().parents[2]
+    worker = (repo / "cloudflare/edge/worker.js").read_text()
+    routes = (repo / "cloudflare/edge/wrangler.toml").read_text()
+    sitemap = (repo / "frontend/public/sitemap.xml").read_text()
+    for page in PAGES:
+        path = f"/{page}"
+        assert f'  "{path}",\n' in worker, path
+        assert f'"tenantaccess.me{path}"' in routes, path
+        assert f"<loc>https://tenantaccess.me{path}</loc>" in sitemap, path

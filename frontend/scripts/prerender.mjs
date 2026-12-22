@@ -13,6 +13,7 @@
 //   dist/terms/index.html       terms of service            /terms
 //   dist/vilkar/index.html      same, Norwegian             /vilkar
 //   dist/no/guider/...          Norwegian guides, and their list at /no/guider
+//   dist/compare/...            English comparison pages, and their list at /compare
 //   dist/404.html               what the backend sends with a 404
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -30,9 +31,7 @@ const {
   previewDescription,
   PAGE_PATHS: PATHS,
   renderGuide,
-  GUIDES,
-  GUIDES_INDEX,
-  GUIDES_PATH,
+  ALL_GUIDE_PAGES,
   guidePath,
   guideTitle,
 } = await import(
@@ -89,23 +88,27 @@ function build(page, lang) {
   return html;
 }
 
-// Guides are Norwegian only, so they get no hreflang alternates.
-function buildGuide(guide) {
-  const url = `${ORIGIN}${guide ? guidePath(guide) : GUIDES_PATH}`;
-  const description = guide ? guide.description : GUIDES_INDEX.description;
+// Guides and comparisons exist in one language only, so they get no hreflang alternates.
+function buildGuide(page) {
+  const { collection, guide } = page;
+  const url = `${ORIGIN}${guidePath(page)}`;
+  const description = guide ? guide.description : collection.description;
   let html = template;
-  html = html.replace(/<html lang="[^"]*">/, '<html lang="nb">');
-  html = html.replace(/<title>[^<]*<\/title>/, `<title>${escape(guideTitle(guide))}</title>`);
+  html = html.replace(/<html lang="[^"]*">/, `<html lang="${HTML_LANG[collection.lang]}">`);
+  html = html.replace(/<title>[^<]*<\/title>/, `<title>${escape(guideTitle(page))}</title>`);
   html = setMeta(html, "name", "description", description);
   html = setMeta(html, "property", "og:url", url);
-  html = setMeta(html, "property", "og:title", guide ? guide.title : "Guider fra Tenant Access");
+  html = setMeta(html, "property", "og:title", guide ? guide.title : collection.previewTitle);
   html = setMeta(html, "property", "og:description", description);
-  const extra = [`<link rel="canonical" href="${url}" />`, '<meta property="og:locale" content="nb_NO" />'];
+  const extra = [
+    `<link rel="canonical" href="${url}" />`,
+    `<meta property="og:locale" content="${OG_LOCALE[collection.lang]}" />`,
+  ];
   if (guide) extra.push('<meta property="og:type" content="article" />');
   html = html.replace("  </head>", `    ${extra.join("\n    ")}\n  </head>`);
   if (guide) html = html.replace(/\s*<meta property="og:type" content="website" \/>/, "");
   if (!html.includes('<div id="root"></div>')) throw new Error('index.html has no empty <div id="root">');
-  return html.replace('<div id="root"></div>', `<div id="root">${renderGuide(guide)}</div>`);
+  return html.replace('<div id="root"></div>', `<div id="root">${renderGuide(page)}</div>`);
 }
 
 function write(relative, html) {
@@ -123,6 +126,5 @@ write("dpa/index.html", build("dpa", "en"));
 write("databehandleravtale/index.html", build("dpa", "no"));
 write("terms/index.html", build("terms", "en"));
 write("vilkar/index.html", build("terms", "no"));
-write(`${GUIDES_PATH.slice(1)}/index.html`, buildGuide(null));
-for (const guide of GUIDES) write(`${guidePath(guide).slice(1)}/index.html`, buildGuide(guide));
+for (const page of ALL_GUIDE_PAGES) write(`${guidePath(page).slice(1)}/index.html`, buildGuide(page));
 write("404.html", build("notFound", "en"));
