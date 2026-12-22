@@ -314,7 +314,7 @@ async def test_vipps_refused_while_a_card_subscription_runs(
         t = await session.get(Tenant, tenant.id)
         assert t is not None
         t.plan = TenantPlan.team
-        t.stripe_subscription_id = "sub_1"
+        t.stripe_subscription_id = f"sub_{uuid4().hex}"
         await session.commit()
 
     res = await client.post(
