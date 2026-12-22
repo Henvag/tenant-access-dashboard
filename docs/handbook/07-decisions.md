@@ -51,6 +51,12 @@ Format: **date, decision.** Why. (Link if there is one.)
   audit is step one. HR-system (joiner/mover/leaver) integration later.
 - **2026-11-28, Slack provisioning before Zoom.** Built against a simulated API; no paid
   Slack or Zoom while building.
+- **2026-12-22, Zoom accounts through Zoom's own user API (PR #82), not its SCIM.** The
+  user API works from the Pro plan; SCIM needs Business and single sign-on. New accounts
+  are invitations for free Basic users, so Tenant Access never spends a customer's paid
+  licences. We never delete a Zoom account, only deactivate it or withdraw an invitation.
+  Built against a simulated API. The daily check of open invitations is one database wake
+  a day, and only while an invitation is open.
 - **2026-11-28, Ask on by default with a built-in model on Cloudflare Workers AI.** Free
   Google AI Studio keys may not be used for users in the EEA, so asking Norwegian firms to
   paste one would break Google's terms.

@@ -162,7 +162,7 @@ Workers AI's free plan stops at 10,000 Neurons a day (about 250 questions). It r
 Cloudflare account to Workers Paid (5 USD/month). Also check `CLOUDFLARE_AI_TOKEN` has not
 expired.
 
-## Webhooks or Slack changes are not arriving
+## Webhooks, Slack or Zoom changes are not arriving
 
 - The sender only runs while Render is awake. Queued work goes out after it wakes and
   retries for about 7 hours. New work is picked up at once (doorbell), retries when due.
@@ -170,6 +170,8 @@ expired.
 - Webhook endpoints must be public HTTPS. Private and internal addresses are refused.
 - For Slack, check the SCIM token in the app's settings is still valid (Slack needs a
   Business+ plan for SCIM).
+- For Zoom, check that the Server-to-Server OAuth app is still activated in the Zoom App
+  Marketplace. "Invited" is not an error: the person hasn't accepted Zoom's email yet.
 
 ## Rotate a secret
 
@@ -178,7 +180,7 @@ Change the value in Render, the service restarts. What each rotation does:
 | Secret | Effect of changing it |
 | --- | --- |
 | `SESSION_SECRET` | Everyone is signed out. Use it to end all sessions after a suspected leak. |
-| `DATA_ENCRYPTION_KEY` | Every stored secret becomes unreadable: company AI keys, sign-out connector logins, Slack tokens, webhook signing secrets. They must all be entered again. Only rotate if it leaked. |
+| `DATA_ENCRYPTION_KEY` | Every stored secret becomes unreadable: company AI keys, sign-out connector logins, Slack tokens, Zoom keys, webhook signing secrets. They must all be entered again. Only rotate if it leaked. |
 | Database passwords | Reset the role's password in Neon, update `DATABASE_URL` / `MIGRATION_DATABASE_URL` (and Outline's) in Render. |
 | Google / Entra client secret | Make a new secret in Google Cloud / Entra, update Render, then delete the old one. Entra secrets expire; note the expiry date. |
 | Stripe keys | Roll in the Stripe dashboard, update Render. Webhook secret too if the endpoint was remade. |

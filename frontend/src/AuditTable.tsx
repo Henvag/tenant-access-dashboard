@@ -154,12 +154,21 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
       };
     case "app_account_changed": {
       const action = event.details?.action;
-      const known = ["created", "reactivated", "linked", "deactivated", "failed"];
+      const known = [
+        "created",
+        "invited",
+        "joined",
+        "reactivated",
+        "linked",
+        "deactivated",
+        "invite_withdrawn",
+        "failed",
+      ];
       const key = (known.includes(action) ? `audit.account.${action}` : "audit.account.failed") as TKey;
       const failed = action === "failed";
       return {
         labelKey: "audit.accountChanged",
-        tone: failed ? "danger" : action === "deactivated" ? "warn" : "ok",
+        tone: failed ? "danger" : action === "deactivated" || action === "invite_withdrawn" ? "warn" : "ok",
         reason: { text: app, tone: failed ? "danger" : "neutral" },
         sentence: `${t(key, { app })}${failed && code ? ` - ${code}` : ""}`,
         warn: failed,

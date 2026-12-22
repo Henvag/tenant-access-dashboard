@@ -1,8 +1,9 @@
 """A small SCIM 2.0 client for the user calls provisioning needs.
 
 Written for Slack (https://api.slack.com/scim/v2), which is the only app that
-uses it today, but it keeps to the SCIM standard (RFC 7643/7644) so another
-SCIM app needs little more than a base URL and its own username rule.
+uses it today (Zoom has its own API, see ``zoom.py``). It keeps to the SCIM
+standard (RFC 7643/7644), so another SCIM app needs little more than a base URL
+and its own username rule.
 
 Slack's quirks handled here:
 - ``userName`` is the Slack handle: lowercase, at most 21 characters.
@@ -15,14 +16,16 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import httpx
 
-SLACK_BASE_URL = "https://api.slack.com/scim/v2"
-KINDS = ("slack",)
+from app.provisioning.base import TIMEOUT, Person, ProvisionError, RemoteUser
+from app.provisioning.base import send as _send
 
-_TIMEOUT = 10.0
+SLACK_BASE_URL = "https://api.slack.com/scim/v2"
+
 _USER_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:User"
 _PATCH_SCHEMA = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
 _SCAN_PAGES = 20
@@ -32,43 +35,20 @@ _SCAN_PAGE_SIZE = 1000
 _transport: httpx.AsyncBaseTransport | None = None
 
 
-class ScimError(Exception):
-    """``code`` is short and safe to show. ``retry_after`` is set when trying again may help."""
-
-    def __init__(self, code: str, *, retry_after: float | None = None):
-        super().__init__(code)
-        self.code = code[:64]
-        self.retry_after = retry_after
-
-
-@dataclass
-class RemoteUser:
-    id: str
-    active: bool
-
-
-@dataclass
-class Person:
-    email: str
-    display_name: str | None
-
-
-def base_url_for(kind: str) -> str:
-    return SLACK_BASE_URL
-
-
-def _client(kind: str, token: str) -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        base_url=base_url_for(kind),
+@asynccontextmanager
+async def connect(token: str) -> AsyncIterator[httpx.AsyncClient]:
+    async with httpx.AsyncClient(
+        base_url=SLACK_BASE_URL,
         headers={
             "Authorization": f"Bearer {token}",
             "Accept": "application/json",
             "Content-Type": "application/json",
         },
-        timeout=_TIMEOUT,
+        timeout=TIMEOUT,
         follow_redirects=False,
         transport=_transport,
-    )
+    ) as http:
+        yield http
 
 
 def _detail(response: httpx.Response) -> str:
@@ -93,22 +73,15 @@ def _raise_for(response: httpx.Response) -> None:
             wait = float(response.headers.get("retry-after", "30"))
         except ValueError:
             wait = 30.0
-        raise ScimError("provision_rate_limited", retry_after=max(1.0, min(wait, 3600.0)))
+        raise ProvisionError("provision_rate_limited", retry_after=max(1.0, min(wait, 3600.0)))
     if status in (401, 403):
-        raise ScimError("provision_key_rejected")
+        raise ProvisionError("provision_key_rejected")
     if status >= 500:
-        raise ScimError("provision_app_down", retry_after=60.0)
+        raise ProvisionError("provision_app_down", retry_after=60.0)
     detail = _detail(response)
     if detail and re.fullmatch(r"[a-z0-9_]{1,48}", detail):
-        raise ScimError(f"slack_{detail}")
-    raise ScimError("provision_app_error")
-
-
-async def _send(http: httpx.AsyncClient, method: str, url: str, **kw) -> httpx.Response:
-    try:
-        return await http.request(method, url, **kw)
-    except httpx.HTTPError as exc:
-        raise ScimError("provision_unreachable", retry_after=60.0) from exc
+        raise ProvisionError(f"slack_{detail}")
+    raise ProvisionError("provision_app_error")
 
 
 def _remote(body: dict) -> RemoteUser:
@@ -132,15 +105,9 @@ def slack_username(email: str, attempt: int = 0) -> str:
     return handle[:21]
 
 
-def _names(person: Person) -> tuple[str, str, str]:
-    display = (person.display_name or "").strip() or person.email.split("@", 1)[0]
-    given, _, family = display.partition(" ")
-    return display, given, family
-
-
-async def verify(kind: str, token: str) -> None:
-    """Raise ScimError unless the token can list users."""
-    async with _client(kind, token) as http:
+async def verify(token: str) -> None:
+    """Raise ProvisionError unless the token can list users."""
+    async with connect(token) as http:
         response = await _send(http, "GET", "/Users", params={"startIndex": 1, "count": 1})
         _raise_for(response)
 
@@ -186,8 +153,8 @@ async def get_user(http: httpx.AsyncClient, remote_id: str) -> RemoteUser | None
 
 
 async def create_user(http: httpx.AsyncClient, person: Person) -> RemoteUser:
-    display, given, family = _names(person)
-    last_error: ScimError | None = None
+    display, given, family = person.names()
+    last_error: ProvisionError | None = None
     for attempt in range(3):
         body = {
             "schemas": [_USER_SCHEMA],
@@ -200,13 +167,13 @@ async def create_user(http: httpx.AsyncClient, person: Person) -> RemoteUser:
         response = await _send(http, "POST", "/Users", json=body)
         try:
             _raise_for(response)
-        except ScimError as exc:
+        except ProvisionError as exc:
             if exc.code == "slack_username_taken":
                 last_error = exc
                 continue
             raise
         return _remote(response.json())
-    raise last_error or ScimError("provision_app_error")
+    raise last_error or ProvisionError("provision_app_error")
 
 
 async def set_active(http: httpx.AsyncClient, remote_id: str, active: bool) -> None:
@@ -216,7 +183,3 @@ async def set_active(http: httpx.AsyncClient, remote_id: str, active: bool) -> N
     }
     response = await _send(http, "PATCH", f"/Users/{remote_id}", json=body)
     _raise_for(response)
-
-
-def client_for(kind: str, token: str) -> httpx.AsyncClient:
-    return _client(kind, token)
