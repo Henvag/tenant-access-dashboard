@@ -32,7 +32,7 @@ visit can still get the previous version; the one after that gets the new one. T
 response header `X-Edge-Copy: hit` shows a page came from the stored copy.
 
 Storage is the Workers KV namespace `tenant-access-edge-pages`. It only writes when a
-page changed, so it stays far inside the free plan (1,000 writes and 100,000 reads a day,
+page or one of its security headers changed, so it stays far inside the free plan (1,000 writes and 100,000 reads a day,
 100,000 Worker requests a day). "Changed" ignores the email links Cloudflare's Email
 Obfuscation rewrites with a new random code on every response; before that was ignored,
 the mailto link added on 2026-11-30 made every page look new on every refresh and used

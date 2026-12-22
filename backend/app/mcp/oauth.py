@@ -54,6 +54,7 @@ from app.oauth.pending import PENDING_AUTHORIZE_KEY, PENDING_SAML_KEY
 from app.oauth.service import hash_secret, pkce_matches, verify_secret
 from app.rate_limit import SlidingWindowLimiter
 from app.http_client import client_ip
+from app.security_headers import csp_hash
 
 router = APIRouter(tags=["mcp-oauth"])
 
@@ -395,6 +396,18 @@ _MARK = (
 )
 
 
+_PAGE_HEADERS = {
+    **_NO_STORE,
+    # Our own scripts are allowed only because Cloudflare hides the email address in the
+    # page and adds /cdn-cgi/scripts/.../email-decode.min.js to show it again.
+    # No form-action: browsers apply it to the redirect back to the AI tool as well.
+    "Content-Security-Policy": (
+        f"default-src 'none'; script-src 'self'; style-src {csp_hash(_PAGE_STYLE)}; "
+        "base-uri 'none'; frame-ancestors 'none'"
+    ),
+}
+
+
 def _page(lang: str, title: str, body: str, status_code: int = 200) -> HTMLResponse:
     doc = f"""<!doctype html>
 <html lang="{'nb' if lang == 'no' else 'en'}"><head><meta charset="utf-8">
@@ -402,7 +415,7 @@ def _page(lang: str, title: str, body: str, status_code: int = 200) -> HTMLRespo
 <meta name="robots" content="noindex">
 <title>{html.escape(title)}</title><style>{_PAGE_STYLE}</style></head>
 <body><main><div class="brand">{_MARK}Tenant Access</div>{body}</main></body></html>"""
-    return HTMLResponse(doc, status_code=status_code, headers=_NO_STORE)
+    return HTMLResponse(doc, status_code=status_code, headers=_PAGE_HEADERS)
 
 
 def _error_page(lang: str, message: str, status_code: int = 400) -> HTMLResponse:
