@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Henvag/tenant-access",
+  "title": "Tenant Access",
+  "description": "Sign-in and access control for self-hosted tools, made by Teknologihjelpen in Bergen, Norway.",
+  "version": "1.1.0",
+  "websiteUrl": "https://tenantaccess.me",
+  "repository": {
+    "url": "https://github.com/Henvag/tenant-access-dashboard",
+    "source": "github"
+  },
+  "icons": [
+    { "src": "https://tenantaccess.me/icon-192.png", "mimeType": "image/png", "sizes": ["192x192"] }
+  ],
+  "remotes": [
+    { "type": "streamable-http", "url": "https://tenantaccess.me/mcp" }
+  ]
+}
