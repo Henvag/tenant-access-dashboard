@@ -58,8 +58,8 @@ services:
 
   # The live dashboard, in Frankfurt next to the Neon database in aws-eu-central-1. A Render
   # service can't change region, so this second service took over on 2026-12-22 from
-  # tenant-access-dashboard (Oregon, now suspended). Its secrets are read from that service, so nothing has to
-  # be copied by hand. Don't remove tenant-access-dashboard while these references exist.
+  # tenant-access-dashboard (Oregon, now suspended). Its secrets are read from that service, so
+  # don't remove tenant-access-dashboard while these references exist.
   - type: web
     name: tenant-access-dashboard-eu
     runtime: docker
