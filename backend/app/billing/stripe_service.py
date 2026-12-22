@@ -13,6 +13,11 @@ from app.billing.plans import PlanId
 from app.config import settings
 from app.models import Tenant, TenantPlan
 
+# Vipps is in Stripe's public preview for one-time payments, and only on preview API
+# versions. Sent on the Vipps checkout alone; card billing stays on the SDK's version.
+VIPPS_API_VERSION = "2026-12-16.preview"
+PREPAID_DAYS = 365
+
 
 def stripe_configured() -> bool:
     return bool(settings.stripe_secret_key)
@@ -100,7 +105,8 @@ def create_vipps_annual_checkout(
     """One-year prepaid via Vipps (Stripe payment mode).
 
     Stripe Vipps cannot run in subscription Checkout mode, so annual is a
-    one-time payment that sets plan_expires_at for 365 days.
+    one-time payment that sets plan_expires_at for 365 days. A company that still
+    has a card subscription must end it first, or it would pay for both.
     """
     if plan == PlanId.free:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="invalid_plan")
@@ -108,9 +114,21 @@ def create_vipps_annual_checkout(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="vipps_unconfigured"
         )
+    if tenant.stripe_subscription_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="card_subscription_active"
+        )
     _configure()
     customer_id = ensure_customer(tenant, email=email)
     price = _price_for(plan, annual=True)
+    metadata = {
+        "tenant_id": str(tenant.id),
+        "plan": plan.value,
+        "billing": "annual_vipps",
+    }
+    # Renewing early keeps the days already paid for.
+    if tenant.plan == TenantPlan(plan.value) and tenant.plan_expires_at is not None:
+        metadata["paid_until"] = str(int(tenant.plan_expires_at.timestamp()))
     session = stripe.checkout.Session.create(
         mode="payment",
         customer=customer_id,
@@ -118,11 +136,8 @@ def create_vipps_annual_checkout(
         cancel_url=cancel_url,
         line_items=[{"price": price, "quantity": 1}],
         payment_method_types=["vipps", "card"],
-        metadata={
-            "tenant_id": str(tenant.id),
-            "plan": plan.value,
-            "billing": "annual_vipps",
-        },
+        metadata=metadata,
+        stripe_version=VIPPS_API_VERSION,
     )
     if not session.url:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="stripe_session_failed")
@@ -142,20 +157,35 @@ def create_billing_portal(tenant: Tenant, *, return_url: str) -> str:
     return session.url
 
 
+def prepaid_until(session: dict) -> datetime:
+    """When a paid one-year checkout runs out.
+
+    Worked out only from the checkout itself, so a webhook Stripe sends twice gives
+    the same date and never adds a second year.
+    """
+    meta = session.get("metadata") or {}
+    created = session.get("created")
+    start = int(created) if created else int(datetime.now(UTC).timestamp())
+    paid_until = str(meta.get("paid_until") or "")
+    if paid_until.isdigit():
+        start = max(start, int(paid_until))
+    return datetime.fromtimestamp(start, UTC) + timedelta(days=PREPAID_DAYS)
+
+
 def apply_plan(
     tenant: Tenant,
     *,
     plan: PlanId,
     subscription_id: str | None = None,
-    annual_days: int | None = None,
+    paid_until: datetime | None = None,
 ) -> None:
     tenant.plan = TenantPlan(plan.value)
     if subscription_id is not None:
         tenant.stripe_subscription_id = subscription_id
         tenant.plan_expires_at = None
-    if annual_days is not None:
+    if paid_until is not None:
         tenant.stripe_subscription_id = None
-        tenant.plan_expires_at = datetime.now(UTC) + timedelta(days=annual_days)
+        tenant.plan_expires_at = paid_until
 
 
 def downgrade_to_free(tenant: Tenant) -> None:

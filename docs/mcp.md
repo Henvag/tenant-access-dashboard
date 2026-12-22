@@ -109,4 +109,15 @@ A connection made this way is an AI tool row like a pasted token. It shows under
 
 - **Claude**: listed in the Connectors Directory since 29 November 2026: https://claude.ai/directory/connectors/tenant-access. Listing changes go through claude.ai/directory/manage and are reviewed again.
 - **MCP Registry**: `server.json` in the repo root is our entry, named `io.github.Henvag/tenant-access`. To publish a new version, raise `version` in it, merge, then run the GitHub Action "Publish to MCP Registry" by hand. A published version can't be changed.
-- **ChatGPT and Codex**: OpenAI's plugin directory, one listing for both. It needs a verified developer, domain verification at `/.well-known/openai-apps-challenge`, a privacy policy, a reviewer test account without MFA, test cases and a demo video.
+- **ChatGPT and Codex**: OpenAI's plugin directory, one listing for both. It needs a verified developer, domain verification at `/.well-known/openai-apps-challenge`, a privacy policy, exactly five positive and three negative test cases, a demo video, and a reviewer test account that signs in without MFA or codes. The listing text and test cases are in the plugin package Henrik uploads, not in this repository.
+
+### The reviewer's company
+
+Reviewers can't use the public demo, since it can't connect AI tools. Sign in with the reviewer account, register a company named exactly `Demo Company AS`, then fill it from `backend/` with `DATABASE_URL` set to the app role:
+
+```sh
+python -m app.reviewer_company reviewer@gmail.com          # dry run
+python -m app.reviewer_company reviewer@gmail.com --apply
+```
+
+It adds five sample people, three apps and a week of activity. Run it again before each new review. It refuses any other company.

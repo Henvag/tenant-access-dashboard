@@ -205,7 +205,9 @@ async def stripe_webhook(request: Request, db: AsyncSession = Depends(get_db)) -
             if tenant is not None:
                 plan = PlanId(plan_raw)
                 if billing == "annual_vipps" or data.get("mode") == "payment":
-                    stripe_service.apply_plan(tenant, plan=plan, annual_days=365)
+                    stripe_service.apply_plan(
+                        tenant, plan=plan, paid_until=stripe_service.prepaid_until(data)
+                    )
                     if data.get("customer"):
                         tenant.stripe_customer_id = data["customer"]
                 else:

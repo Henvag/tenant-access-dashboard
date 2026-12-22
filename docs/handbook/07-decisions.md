@@ -136,6 +136,12 @@ Format: **date, decision.** Why. (Link if there is one.)
   green. In animation the key may swing once on a string and settle, never loop.
 - **2026-11-26, plain text, no slogans.**
 
+## Billing
+
+- **2026-12-22, Vipps stays off until Stripe confirms it.** Stripe can't do Vipps
+  subscriptions, and lists one-time Vipps for sales to consumers only. The code for paying a
+  year with Vipps is ready behind `STRIPE_VIPPS_ENABLED`.
+
 ## Working habits
 
 - **2026-11-07, standing OK to merge ready pull requests.**
