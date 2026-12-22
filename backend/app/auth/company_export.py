@@ -91,7 +91,7 @@ outside-admins.csv      Invites sent to outside admins
 webhooks.csv            Webhook addresses
 webhook-deliveries.csv  Webhook deliveries, last 30 days
 ai-tools.csv            Connected AI tools
-ai-tool-requests.csv    Deactivations AI tools asked for
+ai-tool-requests.csv    Changes AI tools asked for
 audit-log.csv           Every stored audit event, oldest first
 
 Left out on purpose: secrets and keys (app secrets, AI keys, webhook signing secrets,
@@ -114,7 +114,7 @@ outside-admins.csv      Invitasjoner til eksterne administratorer
 webhooks.csv            Webhook-adresser
 webhook-deliveries.csv  Webhook-leveringer, siste 30 dager
 ai-tools.csv            Tilkoblede KI-verktøy
-ai-tool-requests.csv    Deaktiveringer KI-verktøy har bedt om
+ai-tool-requests.csv    Endringer KI-verktøy har bedt om
 audit-log.csv           Alle lagrede revisjonshendelser, eldste først
 
 Utelatt med vilje: hemmeligheter og nøkler (apphemmeligheter, KI-nøkler,
@@ -255,6 +255,7 @@ def _queries(tenant_id: UUID) -> dict[str, Select]:
             AiToolRequest.token_name.label("ai_tool"),
             AiToolRequest.action,
             person.email.label("person"),
+            OAuthClient.name.label("app"),
             other.email.label("requested_by"),
             AiToolRequest.status,
             third.email.label("decided_by"),
@@ -263,6 +264,7 @@ def _queries(tenant_id: UUID) -> dict[str, Select]:
             AiToolRequest.decided_at,
         )
         .join(person, person.id == AiToolRequest.target_user_id)
+        .outerjoin(OAuthClient, OAuthClient.id == AiToolRequest.client_pk)
         .outerjoin(other, other.id == AiToolRequest.requested_by_id)
         .outerjoin(third, third.id == AiToolRequest.decided_by_id)
         .where(AiToolRequest.tenant_id == tenant_id)

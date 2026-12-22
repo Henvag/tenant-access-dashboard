@@ -53,7 +53,7 @@ function SetupSteps({ created }: { created: AiToolCreated }) {
   );
 }
 
-type McpTool = { name: string; write: boolean };
+type McpTool = AiToolList["mcp_tools"][number];
 
 function ToolPicker({
   tools,
@@ -154,6 +154,14 @@ function ApprovalSetting({
 }
 
 const SHOWN_REQUESTS = 5;
+// Taking access away is red; giving it back is not.
+const TAKES_AWAY = new Set(["deactivate_user", "remove_app_access"]);
+
+/** What approving the request does: "Give Ola (ola@firma.no) access to Grafana". */
+function requestTitle(row: AiToolRequest, t: (key: never, vars?: Record<string, string>) => string): string {
+  const who = row.target_name ? `${row.target_name} (${row.target_email})` : row.target_email;
+  return t(`aiTools.request.${row.action}` as never, { who, app: row.app_name ?? "-" });
+}
 
 function RequestsSection({
   requests,
@@ -206,7 +214,11 @@ function RequestsSection({
                 type="button"
                 className="btn btn-ghost btn-sm"
                 disabled={busy !== null}
-                onClick={() => setConfirmAll(true)}
+                onClick={() => {
+                  // Show every request before asking to approve them all.
+                  setShowAll(true);
+                  setConfirmAll(true);
+                }}
               >
                 {t("aiTools.approveAll")}
               </button>
@@ -218,13 +230,15 @@ function RequestsSection({
       {note ? <p className="banner ok">{note}</p> : null}
       <ul className="app-list">
         {shown.map((row) => {
-          const who = row.target_name ? `${row.target_name} (${row.target_email})` : row.target_email;
           return (
             <li className="app-row webhook-row" key={row.id}>
               <div className="app-row-main">
                 <div className="app-row-text">
                   <div className="app-row-title">
-                    <strong>{t("aiTools.requestDeactivate", { who })}</strong>
+                    <strong>{requestTitle(row, t as never)}</strong>
+                    {row.target_is_admin ? (
+                      <span className="pill pill-xs pill-warn">{t("role.admin")}</span>
+                    ) : null}
                   </div>
                   <div className="app-row-meta">
                     <span className="hint">
@@ -248,11 +262,13 @@ function RequestsSection({
                 </button>
                 <button
                   type="button"
-                  className="btn btn-danger btn-sm"
+                  className={
+                    TAKES_AWAY.has(row.action) ? "btn btn-danger btn-sm" : "btn btn-primary btn-sm"
+                  }
                   disabled={busy !== null}
                   onClick={() => onDecide(row, "approve")}
                 >
-                  {t("aiTools.approve")}
+                  {t(`aiTools.approve.${row.action}` as never)}
                 </button>
               </div>
             </li>
@@ -304,7 +320,7 @@ export default function AiToolsPanel() {
         setRequests((current) => current.filter((item) => item.id !== row.id));
         setRequestNote(
           t(decision === "approve" ? "aiTools.approvedOne" : "aiTools.rejectedOne", {
-            who: row.target_email,
+            what: requestTitle(row, t as never),
           }),
         );
       } catch (err) {
@@ -318,7 +334,10 @@ export default function AiToolsPanel() {
   function decideAll(decision: "approve" | "reject") {
     void run("request-all", async () => {
       setRequestNote(null);
-      const result = await decideAllAiToolRequests(decision);
+      const result = await decideAllAiToolRequests(
+        decision,
+        requests.map((row) => row.id),
+      );
       setRequests(await listAiToolRequests().catch(() => []));
       let text = t(decision === "approve" ? "aiTools.approvedMany" : "aiTools.rejectedMany", {
         count: String(result.done),
@@ -364,13 +383,17 @@ export default function AiToolsPanel() {
 
   function startEdit(tool: AiTool) {
     setEditing(tool.id);
-    setEditChosen(tool.allowed_tools ?? toolsFor(tool.can_write).map((item) => item.name));
+    setEditChosen(tool.allowed_tools ?? defaultTools(tool.can_write));
   }
 
   function saveEdit(tool: AiTool) {
     void run(`limit-${tool.id}`, async () => {
-      const all = toolsFor(tool.can_write).map((item) => item.name);
-      const next = all.every((item) => editChosen.includes(item)) ? null : editChosen;
+      // "All tools" (null) never includes the opt-in ones, so a list with one of those,
+      // or with a tool missing, is saved by name.
+      const all = defaultTools(tool.can_write);
+      const isDefault =
+        all.length === editChosen.length && all.every((item) => editChosen.includes(item));
+      const next = isDefault ? null : editChosen;
       const updated = await limitAiTool(tool.id, next);
       setEditing(null);
       setData((current) =>
@@ -396,6 +419,10 @@ export default function AiToolsPanel() {
   const mcpTools: McpTool[] = data?.mcp_tools ?? [];
   const writeTools = new Set(mcpTools.filter((tool) => tool.write).map((tool) => tool.name));
   const toolsFor = (write: boolean) => mcpTools.filter((tool) => write || !tool.write);
+  const defaultTools = (write: boolean) =>
+    toolsFor(write)
+      .filter((tool) => !tool.opt_in)
+      .map((tool) => tool.name);
   const newTools = chosen.filter((item) => canWrite || !writeTools.has(item));
 
   return (
@@ -486,7 +513,7 @@ export default function AiToolsPanel() {
                     <span className="hint">
                       {tool.allowed_tools
                         ? t("aiTools.onlyTools", { tools: toolList(tool.allowed_tools, t as never) })
-                        : t("aiTools.allTools")}
+                        : t(tool.can_write ? "aiTools.allToolsWrite" : "aiTools.allTools")}
                     </span>
                   </div>
                   {editing === tool.id ? (
@@ -595,7 +622,7 @@ export default function AiToolsPanel() {
               onChange={(event) => {
                 setLimit(event.target.checked);
                 if (event.target.checked && chosen.length === 0) {
-                  setChosen(mcpTools.map((tool) => tool.name));
+                  setChosen(defaultTools(true));
                 }
               }}
             />

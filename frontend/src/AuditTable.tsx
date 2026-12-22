@@ -102,6 +102,30 @@ function offboardSentence(
   return `${parts.map((part) => part.replace(/\.$/, "")).join(". ")}.`;
 }
 
+/** Adds which AI tool asked, when the change was an approved AI request. */
+function withAiTool(
+  event: AuditEvent,
+  sentence: string,
+  t: (key: TKey, vars?: Record<string, string>) => string,
+): string {
+  if (!event.details?.via) return sentence;
+  return `${sentence}. ${t("audit.viaAiTool", { tool: String(event.details.via) })}`;
+}
+
+const AI_ACTIONS = ["deactivate_user", "reactivate_user", "grant_app_access", "remove_app_access"];
+
+/** What an AI tool asked for, to go inside a sentence: "deactivate ola@firma.no". */
+function askedFor(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>) => string): string {
+  const action = String(event.details?.action ?? "");
+  const known = AI_ACTIONS.includes(action) ? action : "deactivate_user";
+  const target = event.details?.target;
+  return t(`aiTools.asked.${known}` as TKey, {
+    // An emptied address means that person was deleted.
+    target: target === "" ? t("audit.deletedPersonLower") : String(target ?? "-"),
+    app: String(event.details?.app ?? "-"),
+  });
+}
+
 function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>) => string): Presentation {
   const code = event.error_code ?? undefined;
   const app = event.details?.app ?? "-";
@@ -150,7 +174,7 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         labelKey: "audit.appGranted",
         tone: "ok",
         reason: { text: app, tone: "neutral" },
-        sentence: t("audit.appGrantedDetail", { app, by }),
+        sentence: withAiTool(event, t("audit.appGrantedDetail", { app, by }), t),
         warn: false,
       };
     case "app_account_changed": {
@@ -180,7 +204,7 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         labelKey: "audit.appRevoked",
         tone: "warn",
         reason: { text: app, tone: "neutral" },
-        sentence: t("audit.appRevokedDetail", { app, by }),
+        sentence: withAiTool(event, t("audit.appRevokedDetail", { app, by }), t),
         warn: false,
       };
     case "login_failed": {
@@ -400,23 +424,21 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
     }
     case "ai_action_requested": {
       const name = String(event.details?.via ?? "-");
-      const target = String(event.details?.target ?? "-");
       return {
         labelKey: "audit.aiActionRequested",
         tone: "warn",
         reason: { text: name, tone: "neutral" },
-        sentence: t("audit.aiActionRequestedDetail", { name, target }),
+        sentence: t("audit.aiActionRequestedDetail", { name, what: askedFor(event, t) }),
         warn: false,
       };
     }
     case "ai_action_rejected": {
       const name = String(event.details?.via ?? "-");
-      const target = String(event.details?.target ?? "-");
       return {
         labelKey: "audit.aiActionRejected",
         tone: "neutral",
         reason: { text: name, tone: "neutral" },
-        sentence: t("audit.aiActionRejectedDetail", { name, target }),
+        sentence: t("audit.aiActionRejectedDetail", { name, what: askedFor(event, t) }),
         warn: false,
       };
     }

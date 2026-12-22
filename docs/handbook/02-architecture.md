@@ -126,10 +126,12 @@ only one of them.
   per plan. A company can use its own paid Gemini key instead. Nothing is stored.
 - **MCP server** at `POST /mcp`: read tools `list_people`, `get_person`, `list_apps`,
   `access_review`, `read_audit_log`, `check_audit_chain`, `offboarding_status`,
-  `list_my_requests` (`app/mcp/review.py` for the newer ones), write tool
-  `deactivate_user`, and prompts in `app/mcp/prompts.py`. Sign-in by OAuth (with dynamic client registration) or by a token
-  made under AI tools. Deactivation waits for an admin to approve it unless the owner
-  turned approval off. See [mcp.md](../mcp.md).
+  `list_my_requests` (`app/mcp/review.py` for the newer ones), write tools
+  `deactivate_user` and, opt-in per token, `reactivate_user`, `grant_app_access` and
+  `remove_app_access` (`app/mcp/access.py`), and prompts in `app/mcp/prompts.py`. Sign-in by OAuth (with dynamic client registration) or by a token
+  made under AI tools. Changes wait for an admin to approve them (`ai_tool_requests`,
+  `app/ai_tools/requests.py`); only deactivation can skip that, if the owner turned
+  approval off. See [mcp.md](../mcp.md).
 
 ## Environment variables
 

@@ -579,14 +579,24 @@ async def test_list_shows_only_waiting_and_bulk_actions(app_session_factory, cli
     # Decided requests leave the list; they are in the audit log.
     assert len((await client.get("/ai-tools/requests", cookies=_cookie(admin))).json()) == 4
 
-    rejected = await client.post("/ai-tools/requests/reject-all", cookies=_cookie(anna))
+    seen = {"ids": [r["id"] for r in pending[1:-1]]}
+    rejected = await client.post(
+        "/ai-tools/requests/reject-all", json=seen, cookies=_cookie(anna)
+    )
     assert rejected.status_code == 403
-    approved = await client.post("/ai-tools/requests/approve-all", cookies=_cookie(admin))
+    approved = await client.post(
+        "/ai-tools/requests/approve-all", json=seen, cookies=_cookie(admin)
+    )
     assert approved.status_code == 200, approved.text
-    assert approved.json() == {"done": 4, "failed": []}
-    assert (await client.get("/ai-tools/requests", cookies=_cookie(admin))).json() == []
+    assert approved.json() == {"done": 3, "failed": []}
+    # A request the admin had not seen is left waiting, not swept along.
+    left = (await client.get("/ai-tools/requests", cookies=_cookie(admin))).json()
+    assert [r["id"] for r in left] == [pending[-1]["id"]]
     disabled = await _events(app_session_factory, tenant, AuditEventType.user_disabled)
-    assert sorted(e.email for e in disabled) == sorted(emails)
+    assert sorted(e.email for e in disabled) == sorted(r["target_email"] for r in pending[1:-1])
+    # Without saying which ones, nothing is approved.
+    blind = await client.post("/ai-tools/requests/approve-all", cookies=_cookie(admin))
+    assert blind.status_code == 422
 
 
 @pytest.mark.asyncio
@@ -596,10 +606,16 @@ async def test_approve_all_skips_what_breaks_a_rule(app_session_factory, client:
     await _tool(client, token, "deactivate_user", {"email": anna.email})
     await _tool(client, token, "deactivate_user", {"email": admin.email})
     # A plain admin may not switch off another admin: that one stays waiting.
-    result = (await client.post("/ai-tools/requests/approve-all", cookies=_cookie(admin))).json()
+    waiting = (await client.get("/ai-tools/requests", cookies=_cookie(admin))).json()
+    ids = {"ids": [r["id"] for r in waiting]}
+    result = (
+        await client.post("/ai-tools/requests/approve-all", json=ids, cookies=_cookie(admin))
+    ).json()
     assert result["done"] == 1
     assert result["failed"] == [{"email": admin.email, "reason": "cannot_disable_self"}]
     left = (await client.get("/ai-tools/requests", cookies=_cookie(owner))).json()
     assert [r["target_email"] for r in left] == [admin.email]
-    cleared = (await client.post("/ai-tools/requests/reject-all", cookies=_cookie(owner))).json()
+    cleared = (
+        await client.post("/ai-tools/requests/reject-all", json=ids, cookies=_cookie(owner))
+    ).json()
     assert cleared == {"done": 1, "failed": []}

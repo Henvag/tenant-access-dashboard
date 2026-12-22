@@ -535,6 +535,86 @@ async def list_grants(
     return GrantsOut(user_ids=sorted(user_ids, key=str), pending_emails=sorted(pending))
 
 
+async def _add_grant(
+    db: AsyncSession,
+    *,
+    admin: User,
+    client: OAuthClient,
+    target: User,
+    request: Request,
+    via: str | None = None,
+) -> None:
+    db.add(
+        AppGrant(
+            tenant_id=admin.tenant_id,
+            client_pk=client.id,
+            user_id=target.id,
+            granted_by=admin.id,
+        )
+    )
+    await record_app_event(
+        db,
+        tenant_id=admin.tenant_id,
+        event_type=AuditEventType.app_access_granted,
+        email=target.email,
+        user_id=target.id,
+        idp=admin.idp,
+        request=request,
+        details={"app": client.name, "by": admin.email, **({"via": via} if via else {})},
+    )
+
+
+async def _drop_grant(
+    db: AsyncSession,
+    *,
+    admin: User,
+    client: OAuthClient,
+    grant: AppGrant,
+    target: User | None,
+    request: Request,
+    via: str | None = None,
+) -> None:
+    await db.delete(grant)
+    await record_app_event(
+        db,
+        tenant_id=admin.tenant_id,
+        event_type=AuditEventType.app_access_revoked,
+        email=target.email if target else "unknown",
+        user_id=target.id if target else None,
+        idp=admin.idp,
+        request=request,
+        details={"app": client.name, "by": admin.email, **({"via": via} if via else {})},
+    )
+
+
+async def change_person_grant(
+    db: AsyncSession,
+    *,
+    admin: User,
+    client: OAuthClient,
+    target: User,
+    granted: bool,
+    request: Request,
+    via: str,
+) -> None:
+    """Give or remove one person's access to an app, as an approved AI request. ``via``
+    names the AI tool that asked, for the audit log. Does nothing if it is already so."""
+    grant = await db.scalar(
+        select(AppGrant).where(AppGrant.client_pk == client.id, AppGrant.user_id == target.id)
+    )
+    if granted == (grant is not None):
+        return
+    if grant is None:
+        await _add_grant(
+            db, admin=admin, client=client, target=target, request=request, via=via
+        )
+    else:
+        await _drop_grant(
+            db, admin=admin, client=client, grant=grant, target=target, request=request, via=via
+        )
+    await provisioning.schedule_person(db, target, [client])
+
+
 @router.put("/{app_id}/grants", response_model=GrantsOut)
 async def set_grants(
     app_id: UUID,
@@ -588,25 +668,7 @@ async def set_grants(
     }
 
     for user_id in wanted - set(existing):
-        target = users[user_id]
-        db.add(
-            AppGrant(
-                tenant_id=admin.tenant_id,
-                client_pk=client.id,
-                user_id=user_id,
-                granted_by=admin.id,
-            )
-        )
-        await record_app_event(
-            db,
-            tenant_id=admin.tenant_id,
-            event_type=AuditEventType.app_access_granted,
-            email=target.email,
-            user_id=target.id,
-            idp=admin.idp,
-            request=request,
-            details={"app": client.name, "by": admin.email},
-        )
+        await _add_grant(db, admin=admin, client=client, target=users[user_id], request=request)
 
     removed_ids = set(existing) - wanted
     if removed_ids:
@@ -621,17 +683,13 @@ async def set_grants(
             ).all()
         }
         for user_id in removed_ids:
-            await db.delete(existing[user_id])
-            target = removed_users.get(user_id)
-            await record_app_event(
+            await _drop_grant(
                 db,
-                tenant_id=admin.tenant_id,
-                event_type=AuditEventType.app_access_revoked,
-                email=target.email if target else "unknown",
-                user_id=user_id if target else None,
-                idp=admin.idp,
+                admin=admin,
+                client=client,
+                grant=existing[user_id],
+                target=removed_users.get(user_id),
                 request=request,
-                details={"app": client.name, "by": admin.email},
             )
 
     for user_id in (wanted - set(existing)) | removed_ids:
