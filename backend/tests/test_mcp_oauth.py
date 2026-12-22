@@ -22,6 +22,7 @@ from app.mcp.oauth import redirect_kind, register_limiter
 from app.mcp.server import mcp_limiter
 from app.models import IdentityProvider, Tenant, User, UserRole
 from app.rate_limit import token_limiter
+from app.security_headers import csp_hash
 
 REDIRECT = "https://claude.ai/api/mcp/auth_callback"
 
@@ -466,8 +467,13 @@ async def test_known_and_local_tools_get_no_warning(client: AsyncClient, app_ses
     _tenant, owner, _member = await _seed(app_session_factory)
     registered = await _register(client)
     _sign_in(client, owner)
-    page = (await _authorize(client, registered["client_id"], _pkce()[1])).text
+    shown = await _authorize(client, registered["client_id"], _pkce()[1])
+    page = shown.text
     assert "Connect Claude to Tenant Access" in page
+    # The page's own style is allowed by its hash, and no inline script is.
+    style = re.search(r"<style>(.*?)</style>", page, re.DOTALL).group(1)
+    policy = shown.headers["content-security-policy"]
+    assert f"default-src 'none'; script-src 'self'; style-src {csp_hash(style)};" in policy
     assert "We don" not in page and 'name="trusted"' not in page
     assert "just started this yourself in Claude" in page
 

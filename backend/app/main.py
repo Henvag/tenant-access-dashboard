@@ -45,7 +45,7 @@ from app.mcp.oauth import router as mcp_oauth_router
 from app.mcp.server import router as mcp_router
 from app.observability import RequestIdMiddleware
 from app.rls_guard import ensure_rls_enforced
-from app.security_headers import SecurityHeadersMiddleware
+from app.security_headers import SecurityHeadersMiddleware, pages_policy
 
 
 @asynccontextmanager
@@ -201,7 +201,10 @@ def mount_frontend(app: FastAPI, static_dir: Path) -> None:
     # no-cache stores the latest document and forces the next visit to
     # revalidate it. no-store left the previously cached index.html in place,
     # so sign-in kept opening that older shell.
-    index_headers = {"Cache-Control": "no-cache, must-revalidate"}
+    index_headers = {
+        "Cache-Control": "no-cache, must-revalidate",
+        "Content-Security-Policy": pages_policy(static_dir),
+    }
     static_root = static_dir.resolve()
 
     def page_file(name: str):
@@ -222,7 +225,8 @@ def mount_frontend(app: FastAPI, static_dir: Path) -> None:
             return FileResponse(page_file(page), headers=index_headers)
         candidate = (static_dir / full_path).resolve()
         if candidate.is_relative_to(static_root) and candidate.is_file():
-            return FileResponse(candidate)
+            is_page = candidate.suffix == ".html"
+            return FileResponse(candidate, headers=index_headers if is_page else None)
         # A real 404, so search engines don't index unknown addresses as the front page.
         return FileResponse(
             not_found if not_found.is_file() else index,
