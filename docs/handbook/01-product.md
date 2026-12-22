@@ -53,7 +53,8 @@ how far back the audit log shows. Details in [billing.md](../billing.md) and
 
 The interface, front page, privacy page, data processing agreement and terms are in
 English and Norwegian (bokmål). Norwegian pages have their own addresses (`/no`,
-`/personvern`, `/databehandleravtale`, `/vilkar`, `/no/guider`).
+`/personvern`, `/databehandleravtale`, `/vilkar`, `/no/guider`). The comparison pages
+(`/compare`) are in English only.
 
 ## Getting help
 
