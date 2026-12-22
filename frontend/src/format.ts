@@ -97,6 +97,7 @@ const API_ERROR_KEYS: Record<string, TKey> = {
   app_not_found: "error.app_not_found",
   app_limit_reached: "error.app_limit_reached",
   logo_type: "error.logo_type",
+  logo_svg: "error.logo_svg",
   logo_too_large: "error.logo_too_large",
   ai_tool_limit_reached: "error.ai_tool_limit_reached",
   ai_tool_not_found: "error.ai_tool_not_found",
@@ -148,7 +149,7 @@ export function messageForApiError(codeOrMessage: string, lang: Lang): string {
   }
   // Pydantic may return "Value error, domain_invalid"
   const match = codeOrMessage.match(
-    /\b(tenant_exists|name_required|domain_url|domain_invalid|https_url_required|logo_type|logo_too_large|expiry_not_allowed|unknown_provider|model_not_allowed|agent_key_required|policy_not_supported|demo_read_only)\b/,
+    /\b(tenant_exists|name_required|domain_url|domain_invalid|https_url_required|logo_type|logo_svg|logo_too_large|expiry_not_allowed|unknown_provider|model_not_allowed|agent_key_required|policy_not_supported|demo_read_only)\b/,
   );
   if (match) {
     const mapped = API_ERROR_KEYS[match[1]];
@@ -170,6 +171,11 @@ export function formatTimestamp(value: string | null, lang: Lang): string {
     dateStyle: "medium",
     timeStyle: "short",
   });
+}
+
+/** A date without the time, such as "21 Jan 2027". */
+export function formatDay(value: string, lang: Lang): string {
+  return new Date(value).toLocaleDateString(LOCALES[lang], { dateStyle: "medium" });
 }
 
 export function relativeTime(value: string | null, lang: Lang, now: number = Date.now()): string {

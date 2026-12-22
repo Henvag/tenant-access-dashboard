@@ -301,6 +301,8 @@ export type CompanyInvite = {
   token: string;
   url: string;
   created_at: string;
+  /** When the link stops working (30 days after it was made). */
+  expires_at: string;
 };
 
 export type PublicInvite = {

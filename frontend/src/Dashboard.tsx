@@ -7,6 +7,7 @@ import {
   type AuditChainCheck,
   ensureCompanyInvite,
   fetchCompanyLogo,
+  getCompanyInvite,
   listAuditEvents,
   listCompanies,
   listUsers,
@@ -26,6 +27,7 @@ import BillingPanel from "./BillingPanel";
 import BrandMark from "./BrandMark";
 import {
   AppDenial,
+  formatDay,
   formatTimestamp,
   isPersonalWorkspace,
   isWithinDays,
@@ -714,7 +716,20 @@ function InviteLinkControls({ domain }: { domain: string }) {
   const { lang, t } = useLang();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCompanyInvite()
+      .then((invite) => {
+        if (!cancelled) setExpiresAt(invite?.expires_at ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!copied) return;
@@ -727,6 +742,7 @@ function InviteLinkControls({ domain }: { domain: string }) {
     setError(null);
     try {
       const invite = await ensureCompanyInvite();
+      setExpiresAt(invite.expires_at);
       // Prefer current SPA origin so the link always lands on this dashboard.
       const url = `${window.location.origin}/?invite=${invite.token}`;
       await navigator.clipboard.writeText(url);
@@ -744,6 +760,7 @@ function InviteLinkControls({ domain }: { domain: string }) {
     setError(null);
     try {
       const invite = await rotateCompanyInvite();
+      setExpiresAt(invite.expires_at);
       const url = `${window.location.origin}/?invite=${invite.token}`;
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -772,7 +789,10 @@ function InviteLinkControls({ domain }: { domain: string }) {
       >
         {t("people.inviteRotate")}
       </button>
-      <p className="hint invite-hint">{t("people.inviteHint", { domain })}</p>
+      <p className="hint invite-hint">
+        {t("people.inviteHint", { domain })}
+        {expiresAt ? ` ${t("people.inviteExpires", { date: formatDay(expiresAt, lang) })}` : null}
+      </p>
       {error ? (
         <p className="banner error" role="alert">
           {error}
