@@ -16,7 +16,7 @@ I wanted a small, finished project that shows how I think about multi-tenant Saa
 
 | | URL | Role |
 | --- | --- | --- |
-| **Dashboard** | https://tenantaccess.me | Cloudflare → Render, database on Neon. Free tier cold start can take ~30 s. Fallback: https://tenant-access-dashboard.onrender.com |
+| **Dashboard** | https://tenantaccess.me | Cloudflare → Render, database on Neon. Free tier cold start can take ~30 s. Fallback: https://tenant-access-dashboard-eu.onrender.com |
 | **Grafana** | https://tenant-access-grafana.onrender.com | Demo app that signs in *through* the dashboard (SSO + role mapping) |
 | **Outline** | https://tenant-access-outline.onrender.com | Notion-like wiki, same OIDC provider (second relying party) |
 
@@ -318,7 +318,7 @@ Every push runs pytest, a frontend production build, and a Docker build. Render 
    - `https://tenant-access-dashboard.onrender.com/auth/callback`
    - Google origin: `https://tenant-access-dashboard.onrender.com`
 
-4. Set `DATABASE_URL` on the dashboard and Outline services (it's `sync: false` in the blueprint). I use a free [Neon](https://neon.tech) project in the same region (`us-west-2`, next to Render's Oregon). Use Neon's **direct** connection string, not the pooled one: asyncpg's prepared statements don't survive PgBouncer.
+4. Set `DATABASE_URL` on the dashboard and Outline services (it's `sync: false` in the blueprint). I use a free [Neon](https://neon.tech) project in the same region (`eu-central-1`, next to Render's Frankfurt). Use Neon's **direct** connection string, not the pooled one: asyncpg's prepared statements don't survive PgBouncer.
    On the dashboard, `DATABASE_URL` must be a restricted role and the owner goes in `MIGRATION_DATABASE_URL` (see [docs/ops.md](docs/ops.md#database-roles)); otherwise the service won't start.
 
 Fair warning on free: the web service sleeps after 15 minutes idle, so the first request takes ~30 s.

@@ -43,7 +43,7 @@ Paid for this.
 
 **Check in this order:**
 
-1. `https://tenant-access-dashboard.onrender.com/health/db`. If this works but
+1. `https://tenant-access-dashboard-eu.onrender.com/health/db`. If this works but
    tenantaccess.me does not, the problem is Cloudflare (DNS, SSL mode, a rule). See
    [cloudflare.md](../cloudflare.md).
 2. Render dashboard, `tenant-access-dashboard`, **Events** and **Logs**. Was there a

@@ -10,7 +10,7 @@ Cloudflare (DNS, proxy, SSL, analytics, rate limits)
   │
   ├── edge Worker "tenant-access-edge": public pages only, served from a stored copy
   │
-  └── Render web service "tenant-access-dashboard" (one Docker container)
+  └── Render web service "tenant-access-dashboard-eu" (one Docker container)
         ├── FastAPI backend (Python 3.12)
         ├── React frontend (built into the same image, same origin)
         ├── background tasks: webhooks sender, account provisioning worker (Slack, Zoom)
@@ -24,8 +24,9 @@ Demo apps on Render: "tenant-access-grafana", "tenant-access-outline" (+ Redis)
 They sign in through the dashboard as OpenID Connect clients.
 ```
 
-All hosting is in Oregon, USA (Render Oregon, Neon aws-us-west-2), so the database is
-close to the server.
+The dashboard and its database are in Frankfurt (Render Frankfurt, Neon aws-eu-central-1)
+since 2026-12-22, so the database is close to the server. The Grafana and Outline demos and
+Outline's own database are still in Oregon, USA.
 
 ## Parts
 
