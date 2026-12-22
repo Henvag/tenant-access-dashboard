@@ -74,4 +74,4 @@ A breach is any event where personal data is lost, changed, exposed or made unav
 The data processing agreement is published at /dpa and /databehandleravtale (`frontend/src/DpaPage.tsx`) and has not been read by a lawyer yet. Other gaps:
 
 - The DPA does not mention the 12 month limit on audit events or the company data download yet. Changing it takes 30 days' notice by email to every company owner (DPA 7.3). The first automatic deletion can happen at the end of November 2027, so there is time.
-- Data is hosted in Frankfurt since 22 December 2026 (see the [decision log](handbook/07-decisions.md)). The old database in Oregon still holds a copy from the day of the move until it is deleted.
+- Data is hosted in Frankfurt since 22 December 2026 (see the [decision log](handbook/07-decisions.md)). The old copy in Oregon was deleted the same day.
