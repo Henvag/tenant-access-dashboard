@@ -32,7 +32,7 @@ The handbook links to these instead of copying them. They hold the detail.
 - [gdpr.md](../gdpr.md): personal data, retention, breach routine
 - [mcp.md](../mcp.md): connecting Claude, Codex and other MCP clients
 - [audit-chain.md](../audit-chain.md): how the audit log is sealed
-- [security-test-2026-11.md](../security-test-2026-11.md): last security test
+- [security-test-2026-12.md](../security-test-2026-12.md): last security test, and [the one before](../security-test-2026-11.md)
 
 ## Rules for this handbook
 

@@ -20,6 +20,7 @@ from app.auth.rls import set_tenant_rls
 from app.config import settings
 from app.db import get_db
 from app.models import AuditEvent, AuditEventType, IdentityProvider, Tenant, User, UserRole
+from tests.conftest import session_payload
 
 
 class _Req:
@@ -28,7 +29,7 @@ class _Req:
 
 
 def _cookie(user: User) -> dict[str, str]:
-    payload = {"user_id": str(user.id), "tenant_id": str(user.tenant_id), "role": user.role.value}
+    payload = session_payload(user)
     data = base64.b64encode(json.dumps(payload).encode())
     return {"session": TimestampSigner(settings.session_secret).sign(data).decode()}
 

@@ -20,6 +20,23 @@ _KEY = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 _SPACES = re.compile(r"\s+")
 # Cc control, Cf format (zero-width, bidi overrides), Co private use, Cs surrogates.
 _DROP = {"Cc", "Cf", "Co", "Cs"}
+# Characters that show as nothing but are letters or marks to Unicode. A run of variation
+# selectors can spell out a whole hidden sentence that a model reads and a person can't.
+_INVISIBLE = frozenset(
+    chr(code)
+    for first, last in (
+        (0x034F, 0x034F),  # combining grapheme joiner
+        (0x115F, 0x1160),  # Hangul fillers
+        (0x17B4, 0x17B5),  # Khmer inherent vowels
+        (0x180B, 0x180F),  # Mongolian variation selectors
+        (0x2800, 0x2800),  # blank Braille pattern
+        (0x3164, 0x3164),  # Hangul filler
+        (0xFE00, 0xFE0F),  # variation selectors
+        (0xFFA0, 0xFFA0),  # half-width Hangul filler
+        (0xE0100, 0xE01EF),  # more variation selectors
+    )
+    for code in range(first, last + 1)
+)
 
 
 def clean_text(value: str, max_len: int = MAX_TEXT) -> str:
@@ -27,7 +44,7 @@ def clean_text(value: str, max_len: int = MAX_TEXT) -> str:
     for char in value:
         if char in "\t\r\n":
             kept.append(" ")
-        elif unicodedata.category(char) not in _DROP:
+        elif char not in _INVISIBLE and unicodedata.category(char) not in _DROP:
             kept.append(char)
     text = _SPACES.sub(" ", "".join(kept)).strip()
     if len(text) > max_len:

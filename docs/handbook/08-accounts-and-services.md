@@ -12,7 +12,7 @@ give them their own login where the service allows it, rather than sharing one.
 | --- | --- | --- | --- |
 | **GitHub** | Code, pull requests, CI (Actions) | Repo `Henvag/tenant-access-dashboard` (public) | Actions minutes are free for public repos |
 | **Render** | Hosts the dashboard and the demo apps | Workspace "HenvagDev". Services `tenant-access-dashboard-eu` (Frankfurt, the live one), `tenant-access-dashboard` (Oregon, suspended, but the live one reads its secrets from it in `render.yaml`), `tenant-access-grafana`, `tenant-access-outline`, key-value `tenant-access-outline-redis` | Free web services sleep after 15 min; 750 free hours a month shared across the workspace (other unrelated projects live there too) |
-| **Neon** | Postgres database | Project `tenant-access-eu`, region aws-eu-central-1, database `neondb`, roles `neondb_owner` and `tenant_app`. The old project `tenant-access`, region aws-us-west-2, still runs `outline` and holds the old copy of `neondb` | Monthly compute and storage caps; short restore window |
+| **Neon** | Postgres database | Project `tenant-access-eu`, region aws-eu-central-1, database `neondb`, roles `neondb_owner` and `tenant_app`. The old project `tenant-access`, region aws-us-west-2, only holds `outline`, the Outline demo's live database | Monthly compute and storage caps; short restore window |
 | **Cloudflare** | Domain `tenantaccess.me`, DNS, proxy and SSL, Web Analytics, edge Worker, Workers AI for Ask | Worker `tenant-access-edge`, KV namespace `tenant-access-edge-pages` | Workers AI 10,000 Neurons a day; KV 1,000 writes a day |
 | **Google Cloud** | "Sign in with Google" OAuth client | The OAuth client and consent screen for Tenant Access | Free |
 | **Microsoft Entra** | "Sign in with Microsoft" app registration | The Tenant Access app registration (multi-tenant + personal) | Free. Client secrets expire, note the date |
@@ -25,7 +25,7 @@ give them their own login where the service allows it, rather than sharing one.
 | Claude connector directory | Tenant Access listed as a community MCP connector | Live since 2026-11-29 |
 | OpenAI app/plugin directory | Listing for ChatGPT and Codex | Prepared, not submitted |
 | mcpserver.no | Norwegian MCP server list | Asked to be listed on 2026-11-29 |
-| MCP Registry | The public list many MCP directories copy from. Entry in `server.json`, published by hand with the GitHub Action "Publish to MCP Registry" | Prepared 2026-12-22, not published |
+| MCP Registry | The public list many MCP directories copy from. Entry in `server.json`, published by hand with the GitHub Action "Publish to MCP Registry" | Published 2026-12-22 as `io.github.Henvag/tenant-access`, version 1.2.0 |
 | Google Search Console | Search indexing for tenantaccess.me | Set up 2026-11-27, sitemap accepted |
 | Bing Webmaster Tools | Same, imported from Search Console | Set up 2026-11-27 |
 

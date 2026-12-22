@@ -26,6 +26,7 @@ import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode, urlsplit
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Form, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
@@ -37,15 +38,17 @@ from app.ai_tools.tokens import (
     CODE_PREFIX,
     MAX_TOKENS,
     REFRESH_PREFIX,
+    connection_of,
     hash_token,
+    new_refresh_token,
     new_token,
     tenant_of,
     token_hint,
     token_state,
 )
 from app.auth.audit import record_admin_event
-from app.auth.identity import read_login_session
 from app.auth.rls import set_tenant_rls
+from app.auth.session import read_login_session
 from app.config import settings
 from app.db import get_db
 from app.demo import is_demo_tenant
@@ -66,6 +69,8 @@ ACCESS_TTL = timedelta(hours=1)
 # A connection lives this long after it was last refreshed.
 GRANT_TTL = timedelta(days=90)
 CODE_TTL = timedelta(minutes=5)
+# A used refresh token that comes back later than this ends the connection.
+REUSE_LEEWAY = timedelta(minutes=1)
 CONSENT_KEY = "mcp_consent"
 MAX_REDIRECT_URIS = 5
 
@@ -249,7 +254,7 @@ async def register_client(request: Request, db: AsyncSession = Depends(get_db)):
         return JSONResponse({"error": "rate_limited"}, status_code=429, headers=_NO_STORE)
     try:
         body = await request.json()
-    except ValueError:
+    except (ValueError, RecursionError):
         return _registration_error("body must be JSON")
     if not isinstance(body, dict):
         return _registration_error("body must be a JSON object")
@@ -264,10 +269,9 @@ async def register_client(request: Request, db: AsyncSession = Depends(get_db)):
             "redirect_uris must use https, or http to localhost", "invalid_redirect_uri"
         )
     grant_types = body.get("grant_types") or ["authorization_code", "refresh_token"]
-    if not isinstance(grant_types, list) or not set(grant_types) <= {
-        "authorization_code",
-        "refresh_token",
-    }:
+    if not isinstance(grant_types, list) or not all(
+        grant in ("authorization_code", "refresh_token") for grant in grant_types
+    ):
         return _registration_error("grant_types may be authorization_code and refresh_token")
     response_types = body.get("response_types") or ["code"]
     if response_types != ["code"]:
@@ -470,7 +474,7 @@ async def authorize(request: Request, db: AsyncSession) -> HTMLResponse | Redire
     kind = redirect_kind(redirect_uri)
     name = shown_name(client.client_name, redirect_uri)
 
-    identities = read_login_session(request.session)
+    identities = await read_login_session(db, request.session)
     if identities is None:
         request.session.pop(PENDING_SAML_KEY, None)
         request.session[PENDING_AUTHORIZE_KEY] = str(request.url.query)
@@ -568,7 +572,7 @@ async def consent(
         host = urlsplit(redirect_uri).hostname or ""
         return _error_page(lang, t["unknown_missing"].format(host=host))
 
-    identities = read_login_session(request.session)
+    identities = await read_login_session(db, request.session)
     if identities is None or str(identities[0]) != pending["user_id"] or str(
         identities[1]
     ) != pending["tenant_id"]:
@@ -651,6 +655,48 @@ async def _owner_ok(db: AsyncSession, user_id, tenant_id) -> User | None:
     return user
 
 
+async def _end_if_reused(
+    db: AsyncSession,
+    request: Request,
+    client: McpClient,
+    tenant_id: UUID,
+    refresh_token: str,
+    now: datetime,
+) -> None:
+    """End the connection when a refresh token that was already used comes back.
+
+    Each one works once, so two parties hold copies and one of them may have stolen it.
+    We can't tell which, so both lose access and the admin connects again (RFC 9700,
+    4.14.2). A repeat within a minute is a tool that asked twice, and is only refused.
+    """
+    connection_id = connection_of(refresh_token)
+    if connection_id is None:
+        return
+    grant = await db.scalar(
+        select(AiToolToken)
+        .where(
+            AiToolToken.id == connection_id,
+            AiToolToken.tenant_id == tenant_id,
+            AiToolToken.client_id == client.client_id,
+        )
+        .options(selectinload(AiToolToken.user))
+        .with_for_update()
+    )
+    if grant is None or token_state(grant, now) != "active" or grant.access_expires_at is None:
+        return
+    if now - (grant.access_expires_at - ACCESS_TTL) < REUSE_LEEWAY:
+        return
+    grant.revoked_at = now
+    await record_admin_event(
+        db,
+        actor=grant.user,
+        event_type=AuditEventType.ai_tool_revoked,
+        request=request,
+        details={"name": grant.name, "owner": grant.user.email, "reason": "refresh_reused"},
+    )
+    await db.commit()
+
+
 async def token(
     request: Request,
     db: AsyncSession,
@@ -714,9 +760,11 @@ async def token(
             .values(revoked_at=now)
         )
         access = new_token(tenant_id)
-        refresh = new_token(tenant_id, REFRESH_PREFIX)
+        connection_id = uuid4()
+        refresh = new_refresh_token(tenant_id, connection_id)
         name = _connection_name(client.client_name, row.redirect_uri)
         grant = AiToolToken(
+            id=connection_id,
             tenant_id=tenant_id,
             user_id=user.id,
             name=name,
@@ -751,12 +799,17 @@ async def token(
         if tenant_id is None:
             return _token_error("invalid_grant", "refresh token is invalid")
         await set_tenant_rls(db, tenant_id)
+        # Locked, so of two requests with the same token only one gets new ones.
         grant = await db.scalar(
-            select(AiToolToken).where(
+            select(AiToolToken)
+            .where(
                 AiToolToken.refresh_hash == hash_token(refresh_token),
                 AiToolToken.tenant_id == tenant_id,
             )
+            .with_for_update()
         )
+        if grant is None:
+            await _end_if_reused(db, request, client, tenant_id, refresh_token, now)
         if (
             grant is None
             or grant.client_id != client.client_id
@@ -765,7 +818,7 @@ async def token(
         ):
             return _token_error("invalid_grant", "refresh token is invalid, revoked, or expired")
         access = new_token(tenant_id)
-        refresh = new_token(tenant_id, REFRESH_PREFIX)
+        refresh = new_refresh_token(tenant_id, grant.id)
         grant.token_hash = hash_token(access)
         grant.refresh_hash = hash_token(refresh)
         grant.key_hint = token_hint(refresh)

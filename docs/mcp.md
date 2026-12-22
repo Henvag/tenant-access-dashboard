@@ -99,7 +99,7 @@ Clients that support MCP authorization can connect without a pasted token. In Cl
    - Anyone can register a client under any name, so the page trusts the return address, not the name. The callback addresses of Claude, ChatGPT and Cursor are listed in `KNOWN_REDIRECTS` (`app/mcp/oauth.py`), and `localhost` counts as an app on the person's own computer.
    - Any other address gets a warning: the page and the sign-in screen show the address instead of the name, read only is preselected, and the person must tick that they trust it. It is listed as `address (name)` under AI tools and in the audit log.
    - If a known tool starts showing the warning, it changed its callback address. Check the tool's own documentation, then add the address to the list.
-5. `POST /oauth/token` swaps the code for an access token (1 hour) and a refresh token. Each refresh rotates both, and a connection stays alive for 90 days after its last refresh. A used refresh token does not work again.
+5. `POST /oauth/token` swaps the code for an access token (1 hour) and a refresh token. Each refresh rotates both, and a connection stays alive for 90 days after its last refresh. A used refresh token does not work again. If one comes back more than a minute after it was used, it may have been copied, so the whole connection ends and the audit log records `ai_tool_revoked` with `reason: refresh_reused`. The person then connects the tool again.
 
 Scopes are `workspace:read` and `workspace:write`. The person picks on the consent page, whatever the client asked for. A `resource` parameter, if sent, must be this server's `/mcp`.
 

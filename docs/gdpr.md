@@ -46,7 +46,8 @@ The DPF is valid today but contested. The EU General Court upheld it on 3 Septem
 | Webhook deliveries | 30 days, cleaned daily while the server is up |
 | Auth codes | Purged 10 minutes after expiry |
 | Partner invites | 7 days valid; expired rows are replaced on the next invite |
-| Session cookie | 12 hours |
+| Session cookie | 12 hours after the sign-in |
+| Signed-out sessions | A hash of the session id, no person or company. Useless after 12 hours, and removed at the next sign-out after that. |
 | Ask and agent conversations | Not stored |
 | Render logs | Render's own retention. Request logs hold method, path, status and timing, no IP or email. |
 
@@ -73,4 +74,4 @@ A breach is any event where personal data is lost, changed, exposed or made unav
 The data processing agreement is published at /dpa and /databehandleravtale (`frontend/src/DpaPage.tsx`) and has not been read by a lawyer yet. Other gaps:
 
 - The DPA does not mention the 12 month limit on audit events or the company data download yet. Changing it takes 30 days' notice by email to every company owner (DPA 7.3). The first automatic deletion can happen at the end of November 2027, so there is time.
-- Data is hosted in Frankfurt since 22 December 2026 (see the [decision log](handbook/07-decisions.md)). The old database in Oregon still holds a copy from the day of the move until it is deleted.
+- Data is hosted in Frankfurt since 22 December 2026 (see the [decision log](handbook/07-decisions.md)). The old copy in Oregon was deleted the same day.

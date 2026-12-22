@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import dns_check
 from app.api.deps import require_admin
 from app.auth.audit import record_admin_event
-from app.auth.rls import set_tenant_rls
+from app.auth.rls import lock_tenant, set_tenant_rls
 from app.db import get_db
 from app.domain import is_consumer_domain, is_personal_workspace, normalize_workspace_domain
 from app.models import AuditEventType, Tenant, TenantDomain, User
@@ -165,6 +165,8 @@ async def add_domain(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="domain_exists")
     if await _domain_taken(db, tenant.id, domain):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="domain_taken")
+    # One at a time per company, or parallel requests would all pass the count below.
+    await lock_tenant(db, tenant.id)
     count = await db.scalar(
         select(func.count()).select_from(TenantDomain).where(TenantDomain.tenant_id == tenant.id)
     )
