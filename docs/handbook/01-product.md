@@ -9,7 +9,8 @@ open which app. Tenant Access is also the identity provider for those apps:
 - **Self-hosted tools** (Grafana, Outline, Gitea, or any OpenID Connect app) sign people
   in through Tenant Access with OpenID Connect.
 - **Cloud apps** (Slack) sign people in through Tenant Access with SAML, and Tenant
-  Access can also create and deactivate their accounts (provisioning).
+  Access can also create and deactivate their accounts (provisioning). For Zoom it only
+  manages the accounts; people sign in to Zoom as before.
 - **When someone leaves**, one switch deactivates them everywhere: their sessions,
   their app access, and where a sign-out connector is set up, their account inside the
   app.
@@ -53,7 +54,8 @@ how far back the audit log shows. Details in [billing.md](../billing.md) and
 
 The interface, front page, privacy page, data processing agreement and terms are in
 English and Norwegian (bokmål). Norwegian pages have their own addresses (`/no`,
-`/personvern`, `/databehandleravtale`, `/vilkar`, `/no/guider`).
+`/personvern`, `/databehandleravtale`, `/vilkar`, `/no/guider`). The comparison pages
+(`/compare`) are in English only.
 
 ## Getting help
 
@@ -64,8 +66,9 @@ the front page footer. The privacy page and data processing agreement name it in
 
 ## What it is not (yet)
 
-- Not tried against a paying Slack workspace, real SAML service providers, or live
-  sign-out connectors. Those are tested with simulated APIs only.
+- Not tried against a paying Slack workspace or Zoom account: those are tested with
+  simulated APIs only. SAML and the sign-out connectors work against real apps on a test
+  machine, but no customer has used them yet.
 - No device management, no on-prem Active Directory, no BankID.
 - Hosted on free plans, so the server sleeps when idle (see
   [4. Runbooks](04-runbooks.md#site-is-slow-or-shows-application-loading)).

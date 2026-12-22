@@ -45,6 +45,7 @@ const API_ERROR_KEYS: Record<string, TKey> = {
   signout_dns_failed: "error.signout_dns_failed",
   signout_unreachable: "error.signout_unreachable",
   signout_key_rejected: "error.signout_key_rejected",
+  signout_key_read_only: "error.signout_key_read_only",
   signout_not_admin: "error.signout_not_admin",
   signout_app_error: "error.signout_app_error",
   provision_key_rejected: "error.provision_key_rejected",
@@ -53,6 +54,14 @@ const API_ERROR_KEYS: Record<string, TKey> = {
   provision_app_error: "error.provision_app_error",
   provision_rate_limited: "error.provision_rate_limited",
   provision_not_set_up: "error.provision_not_set_up",
+  provision_invite_gone: "error.provision_invite_gone",
+  provision_check_by_hand: "error.provision_check_by_hand",
+  zoom_key_rejected: "error.zoom_key_rejected",
+  zoom_scope_missing: "error.zoom_scope_missing",
+  zoom_email_taken: "error.zoom_email_taken",
+  zoom_user_limit: "error.zoom_user_limit",
+  zoom_admin_account: "error.zoom_admin_account",
+  zoom_upcoming_event: "error.zoom_upcoming_event",
   tenant_exists: "error.tenant_exists",
   name_required: "error.name_required",
   domain_url: "error.domain_url",
@@ -66,6 +75,7 @@ const API_ERROR_KEYS: Record<string, TKey> = {
   cannot_disable_owner: "error.cannot_disable_owner",
   cannot_disable_admin: "error.cannot_disable_admin",
   owner_required: "error.owner_required",
+  rate_limited: "error.rate_limited",
   cannot_change_own_role: "error.cannot_change_own_role",
   cannot_change_owner_role: "error.cannot_change_owner_role",
   cannot_demote_last_admin: "error.cannot_demote_last_admin",
@@ -96,9 +106,16 @@ const API_ERROR_KEYS: Record<string, TKey> = {
   app_not_found: "error.app_not_found",
   app_limit_reached: "error.app_limit_reached",
   logo_type: "error.logo_type",
+  logo_svg: "error.logo_svg",
   logo_too_large: "error.logo_too_large",
   ai_tool_limit_reached: "error.ai_tool_limit_reached",
   ai_tool_not_found: "error.ai_tool_not_found",
+  request_approved: "error.request_approved",
+  request_rejected: "error.request_rejected",
+  request_expired: "error.request_expired",
+  request_not_found: "error.request_not_found",
+  app_not_assigned: "error.app_not_assigned",
+  person_deactivated: "error.person_deactivated",
   expiry_not_allowed: "error.expiry_not_allowed",
   https_url_required: "error.https_url_required",
   unknown_provider: "error.unknown_provider",
@@ -139,16 +156,21 @@ export function messageForDashboardError(code: string, lang: Lang): string {
   return messageForAuthError(code, lang) ?? messageForApiError(code, lang);
 }
 
-export function messageForApiError(codeOrMessage: string, lang: Lang): string {
+/** ``vars`` fills in texts that name something, such as the app in the provisioning errors. */
+export function messageForApiError(
+  codeOrMessage: string,
+  lang: Lang,
+  vars?: Record<string, string>,
+): string {
   const key = API_ERROR_KEYS[codeOrMessage];
-  if (key) return translate(lang, key);
+  if (key) return translate(lang, key, vars);
   const failed = codeOrMessage.match(/^request_failed:(\d+)$/);
   if (failed) {
     return translate(lang, "error.request_failed", { status: failed[1] });
   }
   // Pydantic may return "Value error, domain_invalid"
   const match = codeOrMessage.match(
-    /\b(tenant_exists|name_required|domain_url|domain_invalid|https_url_required|logo_type|logo_too_large|expiry_not_allowed|unknown_provider|model_not_allowed|agent_key_required|policy_not_supported|demo_read_only)\b/,
+    /\b(tenant_exists|name_required|domain_url|domain_invalid|https_url_required|logo_type|logo_svg|logo_too_large|expiry_not_allowed|unknown_provider|model_not_allowed|agent_key_required|policy_not_supported|demo_read_only)\b/,
   );
   if (match) {
     const mapped = API_ERROR_KEYS[match[1]];
@@ -170,6 +192,11 @@ export function formatTimestamp(value: string | null, lang: Lang): string {
     dateStyle: "medium",
     timeStyle: "short",
   });
+}
+
+/** A date without the time, such as "21 Jan 2027". */
+export function formatDay(value: string, lang: Lang): string {
+  return new Date(value).toLocaleDateString(LOCALES[lang], { dateStyle: "medium" });
 }
 
 export function relativeTime(value: string | null, lang: Lang, now: number = Date.now()): string {

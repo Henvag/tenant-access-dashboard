@@ -23,7 +23,7 @@ is the short version of how it is protected and what is still open. Detail lives
 5. **The audit log cannot be quietly edited.** Each company's events form a hash chain;
    "Check for changes" on the Audit page finds edits. See [audit-chain.md](../audit-chain.md).
 6. **Secrets are never stored in plain text.** App client secrets, AI tool tokens and
-   codes are hashed. Keys we must use again (AI keys, connector logins, Slack token,
+   codes are hashed. Keys we must use again (AI keys, connector logins, Slack token, Zoom keys,
    webhook secrets) are encrypted with `DATA_ENCRYPTION_KEY`.
 7. **The public demo cannot leak or be changed.** Every write from a demo session gets
    `403 demo_read_only`.
@@ -60,9 +60,40 @@ for everyone), `mcp_clients` (MCP clients registered once for all companies) and
   billing, deleting anything.
 - `deactivate_user` over MCP only creates a request. An admin approves it under AI tools
   (expires after 24 hours). Only the owner can turn approval off; it is on by default.
+- `reactivate_user`, `grant_app_access` and `remove_app_access` are opt-in per token and
+  always wait for approval, also when approval is off for deactivations, because they can
+  widen access. The person and the app are checked again when an admin approves.
+- Approve all covers only the requests the admin had on screen, so a request that arrives
+  in between is never approved unseen.
 - Everything a tool returns is cleaned (`app/mcp/safe.py`) because names, emails and audit
   details are written by people and could carry instructions to the model.
 - Ask answers never load images, for the same reason.
+- Anyone can register an MCP client and call it "Claude". The consent page goes by the
+  return address: unknown ones get a warning and a box to tick. See [mcp.md](../mcp.md).
+
+## Logos and invite links
+
+- A logo's type is read from its bytes. An SVG can carry scripts and outside links, so it
+  is rebuilt from a list of allowed drawing parts, both when stored and when served
+  (`app/logo.py`).
+- The company invite link stops working 30 days after it was made. "Copy invite link" then
+  makes a new one. The link only shows the company's name and logo; it never lets anyone
+  in without an email on the company's domain. Invites to outside admins last 7 days.
+
+## What a page may load
+
+Every response has a Content-Security-Policy (`app/security_headers.py`). The browser then
+refuses scripts we did not write, even if someone manages to get one into a page.
+
+- API answers and files allow nothing.
+- The dashboard and public pages run scripts from our own address and Cloudflare Web
+  Analytics. Inline scripts in the built pages are found at start-up and allowed by their
+  hash, so changing one needs no extra step. An `onclick="..."` in HTML never runs.
+- The AI consent page and the SAML hand-over page have their own, narrower policies.
+- Adding a service that loads a script, image or font from its own address, or that the
+  browser calls? Add that address to `pages_policy`, and check the browser console.
+- The edge Worker stores these headers with each page. A new policy reaches the front page
+  within about ten minutes of a deploy.
 
 ## Outbound requests
 
@@ -85,8 +116,6 @@ addresses, and connects to exactly that address (blocks SSRF and DNS rebinding).
   "Company accounts only" is there for those who want it.
 - With AI approval off, a prompt injected into the model could deactivate someone. That is
   why it is on by default and owner-only to turn off.
-- No full Content-Security-Policy for scripts yet (needs testing with Cloudflare analytics).
-- MCP dynamic client registration: no phishing warning on the consent page yet.
 - No load test yet. Plan: on a separate Render copy, never on production.
 - Migration `011` contains old OIDC client secrets from early on. Those clients no longer exist. Never commit
   new ones.
@@ -104,6 +133,8 @@ them in step with what the code does.
   the company is known, add it to [Tables without RLS](#tables-without-rls) with a reason.
 - Does it call an address an admin typed? Use `safe_http`.
 - Does it show text people wrote to a model? Clean it.
+- Does it add a table with a `tenant_id`? Add it to the company data download, or to the list
+  of what is left out (`app/auth/company_export.py`). A test checks this.
 - Does it store a secret? Hash it if you only compare it, encrypt it if you must use it.
 - Does it add an outside service? Update the privacy page and DPA in the same pull
   request, and [8. Accounts and services](08-accounts-and-services.md).

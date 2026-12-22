@@ -22,6 +22,7 @@ scope row-level security before it looks up their hash.
 from __future__ import annotations
 
 import html
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode, urlsplit
@@ -53,6 +54,7 @@ from app.oauth.pending import PENDING_AUTHORIZE_KEY, PENDING_SAML_KEY
 from app.oauth.service import hash_secret, pkce_matches, verify_secret
 from app.rate_limit import SlidingWindowLimiter
 from app.http_client import client_ip
+from app.security_headers import csp_hash
 
 router = APIRouter(tags=["mcp-oauth"])
 
@@ -159,19 +161,79 @@ def _registration_error(description: str, error: str = "invalid_client_metadata"
     )
 
 
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+# Where the AI tools we know send people back to: Claude's and OpenAI's documented callback
+# addresses, and Cursor's. Anyone can register a client called "Claude"; only these
+# addresses show it really is. A tool that isn't here still works, with a warning.
+# A path ending in "/" is followed by one id.
+KNOWN_REDIRECTS = (
+    ("claude.ai", "/api/mcp/auth_callback"),
+    ("claude.com", "/api/mcp/auth_callback"),
+    ("chatgpt.com", "/connector_platform_oauth_redirect"),
+    ("chatgpt.com", "/connector/oauth/"),
+    ("www.cursor.com", "/agents/mcp/oauth/callback"),
+)
+_CALLBACK_ID = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def redirect_kind(uri: str) -> str:
+    """``known``, ``local`` (an app on the person's own computer) or ``unknown``."""
+    parts = urlsplit(uri)
+    if parts.hostname in LOCAL_HOSTS:
+        return "local"
+    if parts.scheme == "https" and parts.port in (None, 443) and not parts.query:
+        for host, path in KNOWN_REDIRECTS:
+            if parts.hostname != host:
+                continue
+            if not path.endswith("/"):
+                if parts.path == path:
+                    return "known"
+            elif parts.path.startswith(path) and _CALLBACK_ID.fullmatch(parts.path[len(path) :]):
+                return "known"
+    return "unknown"
+
+
+def shown_name(client_name: str, redirect_uri: str) -> str:
+    """What to call a client on our own pages. An unknown one goes by its address, since
+    the name is whatever it typed when it registered."""
+    if redirect_kind(redirect_uri) == "unknown":
+        return urlsplit(redirect_uri).hostname or "?"
+    return client_name
+
+
+def _connection_name(client_name: str, redirect_uri: str) -> str:
+    """The name under AI tools and in the audit log. Leads with the address if unknown."""
+    shown = shown_name(client_name, redirect_uri)
+    return shown if shown == client_name else f"{shown} ({client_name})"[:80]
+
+
 def valid_redirect_uri(uri: str) -> bool:
-    """HTTPS anywhere, or plain HTTP back to this computer (Claude Code, Codex CLI)."""
+    """HTTPS anywhere, or plain HTTP back to this computer (Claude Code, Codex CLI).
+
+    Browsers and Python read some odd addresses differently: ``https://evil.example\\@claude.ai``
+    is claude.ai to Python and evil.example to a browser. The consent page shows the host, so
+    anything that could be read two ways is refused.
+    """
     if not isinstance(uri, str) or len(uri) > 2048 or "#" in uri:
+        return False
+    if not uri.isascii() or not uri.isprintable() or " " in uri or "\\" in uri:
         return False
     try:
         parts = urlsplit(uri)
     except ValueError:
         return False
-    if not parts.hostname:
+    if not parts.hostname or "@" in parts.netloc or "%" in parts.netloc:
+        return False
+    if not uri.lower().startswith(("https://", "http://")):
+        return False
+    try:
+        parts.port
+    except ValueError:
         return False
     if parts.scheme == "https":
         return True
-    return parts.scheme == "http" and parts.hostname in ("localhost", "127.0.0.1", "::1")
+    return parts.scheme == "http" and parts.hostname in LOCAL_HOSTS
 
 
 def _clean_name(value: object) -> str:
@@ -255,6 +317,12 @@ TEXT = {
         "title": "Connect {client} to Tenant Access",
         "lead": "{client} wants to use {company} as you ({email}).",
         "redirect": "After you choose, you go back to {host}.",
+        "started": "Only continue if you just started this yourself in {client}. If someone sent you the link, press Cancel.",
+        "local": "This goes back to an app on this computer. If the next page doesn't load, don't send its address to anyone: it contains the key to your company.",
+        "unknown_title": "We don't know {host}",
+        "unknown_body": "It calls itself “{name}”, but anyone can pick any name. If you allow it, {host} can read your company's people, apps and audit log.",
+        "unknown_confirm": "I started this myself and I trust {host}",
+        "unknown_missing": "Tick the box to say you trust {host}, or press Cancel.",
         "read": "Read only",
         "read_hint": "List people and apps, and read the audit log.",
         "write": "Read and write",
@@ -273,6 +341,12 @@ TEXT = {
         "title": "Koble {client} til Tenant Access",
         "lead": "{client} vil bruke {company} som deg ({email}).",
         "redirect": "Når du har valgt, går du tilbake til {host}.",
+        "started": "Fortsett bare hvis du nettopp startet dette selv i {client}. Fikk du lenken av noen andre, trykk Avbryt.",
+        "local": "Dette går tilbake til en app på denne maskinen. Hvis neste side ikke laster, må du ikke sende adressen til noen: den inneholder nøkkelen til selskapet ditt.",
+        "unknown_title": "Vi kjenner ikke {host}",
+        "unknown_body": "Den kaller seg «{name}», men hvem som helst kan velge hvilket som helst navn. Hvis du tillater den, kan {host} lese personene, appene og revisjonsloggen til selskapet ditt.",
+        "unknown_confirm": "Jeg startet dette selv og stoler på {host}",
+        "unknown_missing": "Kryss av for at du stoler på {host}, eller trykk Avbryt.",
         "read": "Bare lese",
         "read_hint": "Liste personer og apper, og lese revisjonsloggen.",
         "write": "Lese og skrive",
@@ -303,6 +377,11 @@ label.choice span{display:block;color:#52605c;font-size:.9rem;margin-left:24px}
 button{font:inherit;padding:9px 18px;border-radius:7px;border:1px solid #c9d3cf;background:#fff;cursor:pointer}
 button.primary{background:#0a6455;border-color:#0a6455;color:#fff}
 a{color:#0a6455}
+.warn{border:1px solid #e3b5b0;background:#fdf3f2;border-radius:8px;padding:12px 14px;margin:0 0 14px}
+.warn strong{display:block;margin-bottom:4px;color:#b42318;overflow-wrap:anywhere}
+.warn p{margin:0;font-size:.9rem;overflow-wrap:anywhere}
+label.confirm{display:flex;gap:8px;align-items:baseline;margin:14px 0 0;font-size:.95rem;overflow-wrap:anywhere}
+h1,p{overflow-wrap:anywhere}
 """
 
 
@@ -317,6 +396,18 @@ _MARK = (
 )
 
 
+_PAGE_HEADERS = {
+    **_NO_STORE,
+    # Our own scripts are allowed only because Cloudflare hides the email address in the
+    # page and adds /cdn-cgi/scripts/.../email-decode.min.js to show it again.
+    # No form-action: browsers apply it to the redirect back to the AI tool as well.
+    "Content-Security-Policy": (
+        f"default-src 'none'; script-src 'self'; style-src {csp_hash(_PAGE_STYLE)}; "
+        "base-uri 'none'; frame-ancestors 'none'"
+    ),
+}
+
+
 def _page(lang: str, title: str, body: str, status_code: int = 200) -> HTMLResponse:
     doc = f"""<!doctype html>
 <html lang="{'nb' if lang == 'no' else 'en'}"><head><meta charset="utf-8">
@@ -324,7 +415,7 @@ def _page(lang: str, title: str, body: str, status_code: int = 200) -> HTMLRespo
 <meta name="robots" content="noindex">
 <title>{html.escape(title)}</title><style>{_PAGE_STYLE}</style></head>
 <body><main><div class="brand">{_MARK}Tenant Access</div>{body}</main></body></html>"""
-    return HTMLResponse(doc, status_code=status_code, headers=_NO_STORE)
+    return HTMLResponse(doc, status_code=status_code, headers=_PAGE_HEADERS)
 
 
 def _error_page(lang: str, message: str, status_code: int = 400) -> HTMLResponse:
@@ -357,7 +448,8 @@ async def authorize(request: Request, db: AsyncSession) -> HTMLResponse | Redire
     redirect_uri = q.get("redirect_uri", "")
     if client is None:
         return _error_page(lang, t["bad_request"].format(reason="unknown client", client="the AI tool"))
-    if redirect_uri not in client.redirect_uris:
+    # Checked again here: clients registered before a rule was added must follow it too.
+    if redirect_uri not in client.redirect_uris or not valid_redirect_uri(redirect_uri):
         # Never redirect to an address the client did not register.
         return _error_page(
             lang, t["bad_request"].format(reason="unknown redirect_uri", client=client.client_name)
@@ -375,12 +467,14 @@ async def authorize(request: Request, db: AsyncSession) -> HTMLResponse | Redire
     if not _resource_ok(q.get("resource")):
         return _redirect_back(redirect_uri, {**base, "error": "invalid_target"})
     requested = set((q.get("scope") or SCOPE_READ).split())
+    kind = redirect_kind(redirect_uri)
+    name = shown_name(client.client_name, redirect_uri)
 
     identities = read_login_session(request.session)
     if identities is None:
         request.session.pop(PENDING_SAML_KEY, None)
         request.session[PENDING_AUTHORIZE_KEY] = str(request.url.query)
-        location = f"{issuer()}/?{urlencode({'continue': client.client_name})}"
+        location = f"{issuer()}/?{urlencode({'continue': name})}"
         return RedirectResponse(location, status_code=302)
     request.session.pop(PENDING_AUTHORIZE_KEY, None)
 
@@ -395,7 +489,7 @@ async def authorize(request: Request, db: AsyncSession) -> HTMLResponse | Redire
         request.session.clear()
         request.session[PENDING_AUTHORIZE_KEY] = str(request.url.query)
         return RedirectResponse(
-            f"{issuer()}/?{urlencode({'continue': client.client_name})}", status_code=302
+            f"{issuer()}/?{urlencode({'continue': name})}", status_code=302
         )
     company = user.tenant.name if user.tenant else ""
     if is_demo_tenant(tenant_id):
@@ -414,13 +508,28 @@ async def authorize(request: Request, db: AsyncSession) -> HTMLResponse | Redire
         "user_id": str(user.id),
     }
     host = urlsplit(redirect_uri).hostname or redirect_uri
-    name = client.client_name
-    write_checked = " checked" if SCOPE_WRITE in requested else ""
+    # An unknown tool never starts on read and write.
+    write_checked = " checked" if SCOPE_WRITE in requested and kind != "unknown" else ""
     read_checked = "" if write_checked else " checked"
     e = html.escape
+    warning = notice = confirm = ""
+    if kind == "unknown":
+        warning = (
+            f"<div class=\"warn\" role=\"note\"><strong>{e(t['unknown_title'].format(host=host))}</strong>"
+            f"<p>{e(t['unknown_body'].format(host=host, name=client.client_name))}</p></div>"
+        )
+        confirm = (
+            '<label class="confirm"><input type="checkbox" name="trusted" value="yes" required> '
+            f"<span>{e(t['unknown_confirm'].format(host=host))}</span></label>"
+        )
+    else:
+        notice = f"<p class=\"muted\">{e(t['started'].format(client=name))}</p>"
+        if kind == "local":
+            notice += f"<p class=\"muted\">{e(t['local'])}</p>"
+    allow_class = "" if kind == "unknown" else ' class="primary"'
     body = f"""
 <h1>{e(t['title'].format(client=name))}</h1>
-<p>{e(t['lead'].format(client=name, company=company, email=user.email))}</p>
+{warning}<p>{e(t['lead'].format(client=name, company=company, email=user.email))}</p>
 <form method="post" action="/oauth/mcp/consent">
 <input type="hidden" name="nonce" value="{e(nonce)}">
 <label class="choice"><input type="radio" name="access" value="read"{read_checked}> <strong>{e(t['read'])}</strong>
@@ -429,8 +538,9 @@ async def authorize(request: Request, db: AsyncSession) -> HTMLResponse | Redire
 <span>{e(t['write_hint'].format(client=name))}</span></label>
 <p class="muted">{e(t['after'])}</p>
 <p class="muted">{e(t['redirect'].format(host=host))}</p>
-<div class="actions"><button class="primary" type="submit" name="decision" value="allow">{e(t['allow'])}</button>
-<button type="submit" name="decision" value="cancel">{e(t['cancel'])}</button></div>
+{notice}
+{confirm}<div class="actions"><button{allow_class} type="submit" name="decision" value="allow">{e(t['allow'])}</button>
+<button type="submit" name="decision" value="cancel" formnovalidate>{e(t['cancel'])}</button></div>
 </form>"""
     return _page(lang, t["title"].format(client=name), body)
 
@@ -442,6 +552,7 @@ async def consent(
     nonce: str = Form(""),
     access: str = Form("read"),
     decision: str = Form("cancel"),
+    trusted: str = Form(""),
 ):
     lang = _lang(request)
     t = TEXT[lang]
@@ -452,6 +563,10 @@ async def consent(
     base = {"state": pending["state"]} if pending.get("state") else {}
     if decision != "allow":
         return _redirect_back(redirect_uri, {**base, "error": "access_denied"})
+
+    if redirect_kind(redirect_uri) == "unknown" and trusted != "yes":
+        host = urlsplit(redirect_uri).hostname or ""
+        return _error_page(lang, t["unknown_missing"].format(host=host))
 
     identities = read_login_session(request.session)
     if identities is None or str(identities[0]) != pending["user_id"] or str(
@@ -600,10 +715,11 @@ async def token(
         )
         access = new_token(tenant_id)
         refresh = new_token(tenant_id, REFRESH_PREFIX)
+        name = _connection_name(client.client_name, row.redirect_uri)
         grant = AiToolToken(
             tenant_id=tenant_id,
             user_id=user.id,
-            name=client.client_name,
+            name=name,
             token_hash=hash_token(access),
             key_hint=token_hint(refresh),
             can_write=row.can_write,
@@ -621,7 +737,8 @@ async def token(
             event_type=AuditEventType.ai_tool_created,
             request=request,
             details={
-                "name": client.client_name,
+                "name": name,
+                "returns_to": urlsplit(row.redirect_uri).hostname or "",
                 "access": "read_write" if row.can_write else "read",
                 "connected_with": "oauth",
             },

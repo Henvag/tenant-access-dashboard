@@ -10,10 +10,10 @@ Cloudflare (DNS, proxy, SSL, analytics, rate limits)
   │
   ├── edge Worker "tenant-access-edge": public pages only, served from a stored copy
   │
-  └── Render web service "tenant-access-dashboard" (one Docker container)
+  └── Render web service "tenant-access-dashboard-eu" (one Docker container)
         ├── FastAPI backend (Python 3.12)
         ├── React frontend (built into the same image, same origin)
-        ├── background tasks: webhooks sender, Slack provisioning worker
+        ├── background tasks: webhooks sender, account provisioning worker (Slack, Zoom)
         │
         ├── SQL ──▶ Neon Postgres 16 (row-level security per company)
         ├── Google / Microsoft Entra (people sign in to us)
@@ -24,8 +24,9 @@ Demo apps on Render: "tenant-access-grafana", "tenant-access-outline" (+ Redis)
 They sign in through the dashboard as OpenID Connect clients.
 ```
 
-All hosting is in Oregon, USA (Render Oregon, Neon aws-us-west-2), so the database is
-close to the server.
+The dashboard and its database are in Frankfurt (Render Frankfurt, Neon aws-eu-central-1)
+since 2026-12-22, so the database is close to the server. The Grafana and Outline demos and
+Outline's own database are still in Oregon, USA.
 
 ## Parts
 
@@ -47,7 +48,7 @@ close to the server.
 | `auth/` | Sign-in with Google/Microsoft, RLS helper, audit writing, hash chain, deletion, partners |
 | `oauth/` | Being an OIDC provider: signing keys, codes, back-channel logout, sign-out connectors |
 | `saml/` | Being a SAML identity provider: certificates, signed responses |
-| `provisioning/` | Slack account provisioning (SCIM client) and its queue worker |
+| `provisioning/` | Account provisioning and its queue worker. One connector per app: `scim.py` (Slack), `zoom.py` |
 | `webhooks/` | Outgoing webhooks, signed with Standard Webhooks, and the sender |
 | `mcp/` | MCP server at `/mcp`, its OAuth, and output cleaning |
 | `ai_tools/` | AI tool tokens and the approval queue for deactivations |
@@ -93,10 +94,10 @@ migrating if the database is ahead (after a rollback). Details in
 
 ## Background work
 
-Two tasks run inside the web process:
+Three tasks run inside the web process. Two send queued work:
 
 - **Webhooks** (`webhook_outbox`), switch off with `WEBHOOKS_WORKER_ENABLED=false`.
-- **Slack provisioning** (`provision_outbox`), switch off with
+- **Account provisioning, Slack and Zoom** (`provision_outbox`), switch off with
   `PROVISIONING_WORKER_ENABLED=false`.
 
 They do not poll. Each one checks its outbox when the process starts, right after a
@@ -109,7 +110,11 @@ Anything new that queues work must ring the matching doorbell
 `/health` never touches the database either (Render calls it every 5 seconds). Use
 `/health/db` to check the database.
 
-Both retry for about 7 hours. While Render sleeps, nothing is sent; queued work goes out
+A third task, **retention** (`app/auth/retention.py`, `AUDIT_RETENTION_ENABLED`), deletes
+audit events older than 12 months and webhook deliveries older than 30 days. It runs a
+minute after start-up, when the database is awake anyway, and then once a day.
+
+The two outbox tasks retry for about 7 hours. While Render sleeps, nothing is sent; queued work goes out
 when it wakes. If the service ever runs more than one instance, keep each worker on in
 only one of them.
 
@@ -120,10 +125,12 @@ only one of them.
   per plan. A company can use its own paid Gemini key instead. Nothing is stored.
 - **MCP server** at `POST /mcp`: read tools `list_people`, `get_person`, `list_apps`,
   `access_review`, `read_audit_log`, `check_audit_chain`, `offboarding_status`,
-  `list_my_requests` (`app/mcp/review.py` for the newer ones), write tool
-  `deactivate_user`, and prompts in `app/mcp/prompts.py`. Sign-in by OAuth (with dynamic client registration) or by a token
-  made under AI tools. Deactivation waits for an admin to approve it unless the owner
-  turned approval off. See [mcp.md](../mcp.md).
+  `list_my_requests` (`app/mcp/review.py` for the newer ones), write tools
+  `deactivate_user` and, opt-in per token, `reactivate_user`, `grant_app_access` and
+  `remove_app_access` (`app/mcp/access.py`), and prompts in `app/mcp/prompts.py`. Sign-in by OAuth (with dynamic client registration) or by a token
+  made under AI tools. Changes wait for an admin to approve them (`ai_tool_requests`,
+  `app/ai_tools/requests.py`); only deactivation can skip that, if the owner turned
+  approval off. See [mcp.md](../mcp.md).
 
 ## Environment variables
 
@@ -136,7 +143,7 @@ Set on the Render dashboard service. Names only, values are never in git. See
 | `DATABASE_URL` | Neon, `tenant_app` role, direct (not pooled) URL |
 | `MIGRATION_DATABASE_URL` | Neon, owner role, for migrations only |
 | `SESSION_SECRET` | Signs session cookies |
-| `DATA_ENCRYPTION_KEY` | Encrypts stored keys and tokens (AI keys, connector logins, Slack token, webhook secrets) |
+| `DATA_ENCRYPTION_KEY` | Encrypts stored keys and tokens (AI keys, connector logins, Slack token, Zoom keys, webhook secrets) |
 | `PUBLIC_BASE_URL` | `https://tenantaccess.me` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
 | `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_TENANT_ID` | Microsoft sign-in (`common`) |
@@ -146,3 +153,4 @@ Set on the Render dashboard service. Names only, values are never in git. See
 | `OPENAI_APPS_CHALLENGE` | Optional, for the OpenAI directory check |
 | `DEMO_ENABLED` | Turns the demo company on or off (on by default) |
 | `WEBHOOKS_WORKER_ENABLED`, `PROVISIONING_WORKER_ENABLED` | Background workers |
+| `AUDIT_RETENTION_ENABLED` | Automatic deletion of old audit events (on by default) |

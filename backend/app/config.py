@@ -53,7 +53,9 @@ class Settings(BaseSettings):
     demo_enabled: bool = True
     # Background sender for queued webhooks. One process should run it.
     webhooks_worker_enabled: bool = True
-    # Background worker that creates and deactivates accounts in apps (Slack).
+    # Deletes audit events past the retention limit (app/auth/retention.py).
+    audit_retention_enabled: bool = True
+    # Background worker that creates and deactivates accounts in apps (Slack, Zoom).
     provisioning_worker_enabled: bool = True
 
     @field_validator("database_url", "migration_database_url")

@@ -56,6 +56,105 @@ services:
       - key: STRIPE_VIPPS_ENABLED
         value: "false"
 
+  # The live dashboard, in Frankfurt next to the Neon database in aws-eu-central-1. A Render
+  # service can't change region, so this second service took over on 2026-12-22 from
+  # tenant-access-dashboard (Oregon, now suspended). Its secrets are read from that service, so
+  # don't remove tenant-access-dashboard while these references exist.
+  - type: web
+    name: tenant-access-dashboard-eu
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: ENTRA_TENANT_ID
+        value: common
+      - key: STRIPE_VIPPS_ENABLED
+        value: "false"
+      # The Frankfurt database, set on the service itself. Same two roles as above.
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: SESSION_SECRET
+      - key: DATA_ENCRYPTION_KEY
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: DATA_ENCRYPTION_KEY
+      - key: CLOUDFLARE_ACCOUNT_ID
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: CLOUDFLARE_ACCOUNT_ID
+      - key: CLOUDFLARE_AI_TOKEN
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: CLOUDFLARE_AI_TOKEN
+      - key: PUBLIC_BASE_URL
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: PUBLIC_BASE_URL
+      - key: GOOGLE_CLIENT_ID
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: GOOGLE_CLIENT_ID
+      - key: GOOGLE_CLIENT_SECRET
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: GOOGLE_CLIENT_SECRET
+      - key: ENTRA_CLIENT_ID
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: ENTRA_CLIENT_ID
+      - key: ENTRA_CLIENT_SECRET
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: ENTRA_CLIENT_SECRET
+      - key: STRIPE_SECRET_KEY
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_SECRET_KEY
+      - key: STRIPE_WEBHOOK_SECRET
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_WEBHOOK_SECRET
+      - key: STRIPE_PRICE_TEAM_MONTHLY
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_PRICE_TEAM_MONTHLY
+      - key: STRIPE_PRICE_BUSINESS_MONTHLY
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_PRICE_BUSINESS_MONTHLY
+      - key: STRIPE_PRICE_TEAM_ANNUAL
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_PRICE_TEAM_ANNUAL
+      - key: STRIPE_PRICE_BUSINESS_ANNUAL
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_PRICE_BUSINESS_ANNUAL
+
   # Demo relying party: Grafana signs in through the dashboard (OIDC provider).
   # Register "Grafana" under Apps in the dashboard, then paste the client id/secret into
   # the Render dashboard (never into this file).
@@ -89,9 +188,9 @@ services:
       - key: GF_AUTH_GENERIC_OAUTH_AUTH_URL
         value: https://tenantaccess.me/oauth/authorize
       - key: GF_AUTH_GENERIC_OAUTH_TOKEN_URL
-        value: https://tenant-access-dashboard.onrender.com/oauth/token
+        value: https://tenant-access-dashboard-eu.onrender.com/oauth/token
       - key: GF_AUTH_GENERIC_OAUTH_API_URL
-        value: https://tenant-access-dashboard.onrender.com/oauth/userinfo
+        value: https://tenant-access-dashboard-eu.onrender.com/oauth/userinfo
       - key: GF_AUTH_GENERIC_OAUTH_USE_PKCE
         value: "true"
       - key: GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP
@@ -157,9 +256,9 @@ services:
       - key: OIDC_AUTH_URI
         value: https://tenantaccess.me/oauth/authorize
       - key: OIDC_TOKEN_URI
-        value: https://tenant-access-dashboard.onrender.com/oauth/token
+        value: https://tenant-access-dashboard-eu.onrender.com/oauth/token
       - key: OIDC_USERINFO_URI
-        value: https://tenant-access-dashboard.onrender.com/oauth/userinfo
+        value: https://tenant-access-dashboard-eu.onrender.com/oauth/userinfo
       - key: OIDC_DISPLAY_NAME
         value: Tenant Access
       - key: OIDC_SCOPES

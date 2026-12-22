@@ -27,6 +27,7 @@ from app.config import settings
 from app.models import AuditEvent, AuditEventType, User
 from app.saml import certs
 from app.saml.messages import encode_redirect
+from app.security_headers import csp_hash
 from tests.test_oidc_provider import _seed, _session_cookie, client  # noqa: F401
 
 pytestmark = pytest.mark.asyncio
@@ -321,6 +322,10 @@ async def test_idp_initiated_launch_and_email_nameid(client: AsyncClient, app_se
 
     opened = await client.get(launch, cookies={"session": _session_cookie(member)})
     assert opened.status_code == 200
+    # The page may run the one script that sends the form, and nothing else.
+    script = re.search(r"<script>(.*?)</script>", opened.text).group(1)
+    policy = opened.headers["content-security-policy"]
+    assert policy.startswith("default-src 'none'") and f"script-src {csp_hash(script)};" in policy
     response = _sp_accepts(sp, _form_fields(opened.text)["SAMLResponse"], None)
     assert response.get_nameid() == member.email
     assert "InResponseTo" not in OneLogin_Saml2_Utils.b64decode(

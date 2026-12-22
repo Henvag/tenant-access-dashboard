@@ -4,6 +4,7 @@ import portainerLogo from "./assets/portainer.svg";
 import giteaLogo from "./assets/gitea.svg";
 import bookstackLogo from "./assets/bookstack.svg";
 import slackLogo from "./assets/slack.svg";
+import zoomLogo from "./assets/zoom.svg";
 import openidLogo from "./assets/openid.svg";
 import samlLogo from "./assets/saml.png";
 import { IconPlug } from "./Icons";
@@ -15,6 +16,7 @@ const KNOWN_LOGOS: { match: RegExp; src: string; alt: string }[] = [
   { match: /gitea/i, src: giteaLogo, alt: "Gitea" },
   { match: /bookstack/i, src: bookstackLogo, alt: "BookStack" },
   { match: /slack/i, src: slackLogo, alt: "Slack" },
+  { match: /zoom/i, src: zoomLogo, alt: "Zoom" },
   // Catalog cards for the custom app types.
   { match: /^openid connect$/i, src: openidLogo, alt: "OpenID Connect" },
   { match: /^saml$/i, src: samlLogo, alt: "SAML" },

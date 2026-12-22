@@ -4,7 +4,7 @@ I wanted a small, finished project that shows how I think about multi-tenant Saa
 
 **Idea:** a company registers. People sign in with Google or Microsoft. An admin can see who has access, and cannot see another company's people, even if the app code forgets a filter. The dashboard is also an **OpenID Connect provider** and a **SAML identity provider**: register Grafana (or any OIDC app) or a cloud app like Slack (SAML) under **Apps**, decide who may use it, and your team signs in to it with the same account. For Slack it can also create and deactivate people's accounts (SCIM). Every sign-in and denial lands in the audit log, which is sealed as a hash chain so later edits show up ([docs/audit-chain.md](docs/audit-chain.md)).
 
-**Who makes it:** Teknologihjelpen, a small company in Bergen, Norway ([teknologihjelpen.no](https://teknologihjelpen.no)). Tenant Access lives at [tenantaccess.me](https://tenantaccess.me) and has no connection to other products named Tenant Access.
+**Who makes it:** Tenant Access ([tenantaccess.me](https://tenantaccess.me)) is sign-in and access control for self-hosted tools, made by [Teknologihjelpen](https://teknologihjelpen.no) in Bergen, Norway. It has no connection to other products named Tenant Access. How it compares with Cloudflare Access, Entra ID Free, authentik and Keycloak is on [tenantaccess.me/compare](https://tenantaccess.me/compare).
 
 **Who it is for:** small Norwegian companies (5 to 50 people) that run their own tools, such as Grafana, Outline and Gitea, and the IT consultancies that look after them. Prices are per company in NOK, and the UI is in English and Norwegian. What is stored and where it is hosted is on the [privacy page](https://tenantaccess.me/privacy).
 
@@ -16,7 +16,7 @@ I wanted a small, finished project that shows how I think about multi-tenant Saa
 
 | | URL | Role |
 | --- | --- | --- |
-| **Dashboard** | https://tenantaccess.me | Cloudflare → Render, database on Neon. Free tier cold start can take ~30 s. Fallback: https://tenant-access-dashboard.onrender.com |
+| **Dashboard** | https://tenantaccess.me | Cloudflare → Render, database on Neon. Free tier cold start can take ~30 s. Fallback: https://tenant-access-dashboard-eu.onrender.com |
 | **Grafana** | https://tenant-access-grafana.onrender.com | Demo app that signs in *through* the dashboard (SSO + role mapping) |
 | **Outline** | https://tenant-access-outline.onrender.com | Notion-like wiki, same OIDC provider (second relying party) |
 
@@ -55,7 +55,7 @@ Screenshots are from the read-only demo company.
 1. Open the dashboard, choose **Register company**, name it, and sign in with **Google** or **Microsoft**. The company is created for your verified email domain and you become its owner. A Gmail or Outlook address gets a private workspace instead, since nobody owns those domains.
 2. Colleagues on the same domain just sign in and join as members.
 3. **Overview** is stats and recent activity. **People** is the directory: the company **owner** (first signer) can promote, demote, and disable access; promoted admins can disable members. **Audit** lists sign-ins, failures, and access changes.
-4. **Apps** (admin): register an OIDC or SAML app, pick who can use it (everyone / admins / assigned), and copy the client id and secret (OIDC) or the sign-in URL and certificate (SAML). For Slack, paste a SCIM token too, so accounts are created when you grant access and deactivated when you switch someone off. Everyone gets a **Your apps** launcher on Overview.
+4. **Apps** (admin): register an OIDC or SAML app, pick who can use it (everyone / admins / assigned), and copy the client id and secret (OIDC) or the sign-in URL and certificate (SAML). For Slack, paste a SCIM token too, so accounts are created when you grant access and deactivated when you switch someone off. Zoom works the same way for accounts only, with the keys of a Zoom Server-to-Server OAuth app. Everyone gets a **Your apps** launcher on Overview.
 5. Open Grafana or Outline and choose **Sign in with Tenant Access**. Grafana maps roles (Admin / Editor / Viewer). Outline is the wiki. Try a user who is not assigned; the denial shows up in **Audit**.
 6. Register a second company with an account on another domain and sign in there. You should only see that tenant, including its apps.
 7. **Billing** (owner): Free, Team, and Business, with seat and app limits. Card checkout goes through Stripe.
@@ -154,7 +154,7 @@ Slack ──AuthnRequest (POST or redirect)──▶ /saml/{client_id}/sso   (sa
 - **Response and assertion are both signed** (RSA-SHA256, exclusive C14N) with a self-signed certificate stored in Postgres. It is separate from the OIDC keys, because admins paste it into each app and it should not rotate with them.
 - **POST binding works with Lax cookies:** the app's cross-site form post is turned into a top-level redirect to ourselves, so the session cookie comes along and the request can be parked while someone signs in.
 - **Dashboard tiles** start an IdP-initiated sign-in at `/saml/{client_id}/launch` when the app has no start page of its own.
-- **Tested against a real SAML service-provider library** (python3-saml on xmlsec), standing in for Slack. Not yet tried against a paid Slack workspace.
+- **Tested against real apps:** BookStack, Keycloak and GitLab on a test machine, and a public SAML test site. CI uses a SAML service-provider library (python3-saml on xmlsec). Not yet tried against a paid Slack workspace.
 
 Together with SCIM-style account provisioning for Slack, that covers both halves for cloud apps: who can sign in, and whose account exists.
 
@@ -173,6 +173,11 @@ The dashboard serves a remote [Model Context Protocol](https://modelcontextproto
 | `offboarding_status` | read | What happened in each app when a person was deactivated, and what to check by hand |
 | `list_my_requests` | read | The admin's AI requests and whether each is waiting, approved, rejected or expired |
 | `deactivate_user` | write | Asks to deactivate a person everywhere; runs when an admin approves it under AI tools |
+| `reactivate_user` | write, opt-in | Asks to switch a deactivated person back on; always waits for approval |
+| `grant_app_access` | write, opt-in | Asks to give a person access to one app; always waits for approval |
+| `remove_app_access` | write, opt-in | Asks to remove a person's access to one app; always waits for approval |
+
+Opt-in tools are off until an admin ticks them for a token under **AI tools**.
 
 - **Sign-in:** OAuth (authorization code with PKCE) and dynamic client registration (RFC 7591), discovered via RFC 9728 and RFC 8414 metadata. Only admins can approve the consent page, and they pick read-only or read and write. Access tokens last an hour, refresh tokens rotate.
 - **Tokens instead:** admins can also make a scoped token under **AI tools** for clients without OAuth, such as Claude Code or Codex in a terminal.
@@ -206,6 +211,8 @@ Only the owner deletes, and it can't be undone:
 
 - **A person** (People, row menu). Their account row goes, and the database cascades their app grants, sign-in codes and company membership. Apps with back-channel logout are told at once, as when someone is switched off. Audit events about them stay, so the company can still see what happened, but their email, IP address and browser are blanked in those rows, in other events' details and in the 30-day webhook delivery log. The dashboard shows them as "Deleted person".
 - **The whole company** (Organization, typed confirmation of the domain). Card billing is cancelled at Stripe first; if that fails, nothing is deleted. Then the tenant row goes and every table cascades, outside admins' memberships included. Stripe keeps its own payment records for accounting.
+
+Two things around that: under Organization the owner can first **download the company's data**, a ZIP with a CSV file per kind of data and no secrets. And **audit events are deleted automatically after 12 months**. The audit log is a hash chain, so each scheduled deletion leaves an event with the last deleted number and hash, and the tamper check carries on from there ([docs/audit-chain.md](docs/audit-chain.md)).
 
 ## What I used
 
@@ -316,7 +323,7 @@ Every push runs pytest, a frontend production build, and a Docker build. Render 
    - `https://tenant-access-dashboard.onrender.com/auth/callback`
    - Google origin: `https://tenant-access-dashboard.onrender.com`
 
-4. Set `DATABASE_URL` on the dashboard and Outline services (it's `sync: false` in the blueprint). I use a free [Neon](https://neon.tech) project in the same region (`us-west-2`, next to Render's Oregon). Use Neon's **direct** connection string, not the pooled one: asyncpg's prepared statements don't survive PgBouncer.
+4. Set `DATABASE_URL` on the dashboard and Outline services (it's `sync: false` in the blueprint). I use a free [Neon](https://neon.tech) project in the same region (`eu-central-1`, next to Render's Frankfurt). Use Neon's **direct** connection string, not the pooled one: asyncpg's prepared statements don't survive PgBouncer.
    On the dashboard, `DATABASE_URL` must be a restricted role and the owner goes in `MIGRATION_DATABASE_URL` (see [docs/ops.md](docs/ops.md#database-roles)); otherwise the service won't start.
 
 Fair warning on free: the web service sleeps after 15 minutes idle, so the first request takes ~30 s.

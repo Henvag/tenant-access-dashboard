@@ -102,6 +102,8 @@ export type AuditEventType =
   | "ai_action_rejected"
   | "ai_tool_changed"
   | "ai_approval_changed"
+  | "audit_pruned"
+  | "company_exported"
   | "app_login"
   | "app_login_denied";
 
@@ -121,6 +123,7 @@ export type AuditEvent = {
 export type OffboardResult =
   | "logged_out"
   | "suspended"
+  | "already_suspended"
   | "restored"
   | "no_account"
   | "failed"
@@ -173,7 +176,7 @@ export type MyApp = {
 
 export type AppInput = {
   name: string;
-  /** Left out for apps people only get an account in (Slack). */
+  /** Left out for apps people only get an account in (Zoom). */
   redirect_uris?: string[];
   launch_url: string | null;
   backchannel_logout_uri?: string | null;
@@ -202,11 +205,22 @@ export function clearAppSignout(appId: string): Promise<RegisteredApp> {
   return request<RegisteredApp>(`/apps/${appId}/signout`, { method: "DELETE" });
 }
 
-export type ProvisionKind = "slack";
+export type ProvisionKind = "slack" | "zoom";
 
-export type AppAccountStatus = "pending" | "active" | "deactivated" | "none" | "failed";
+/** What each app needs before we can manage its accounts. */
+export type ProvisionInput =
+  | { kind: "slack"; token: string }
+  | { kind: "zoom"; account_id: string; client_id: string; client_secret: string };
 
-/** A person's account in an app we create and deactivate (Slack). */
+export type AppAccountStatus =
+  | "pending"
+  | "invited"
+  | "active"
+  | "deactivated"
+  | "none"
+  | "failed";
+
+/** A person's account in an app we create and deactivate (Slack, Zoom). */
 export type AppAccount = {
   email: string;
   user_id: string | null;
@@ -216,10 +230,10 @@ export type AppAccount = {
   queued: boolean;
 };
 
-/** Save the app's provisioning token. Checked first; then everyone with access is checked. */
+/** Save the app's provisioning keys. Checked first; then everyone with access is checked. */
 export function setAppProvisioning(
   appId: string,
-  input: { kind: ProvisionKind; token: string },
+  input: ProvisionInput,
 ): Promise<RegisteredApp> {
   return request<RegisteredApp>(`/apps/${appId}/provisioning`, {
     method: "PUT",
@@ -299,6 +313,8 @@ export type CompanyInvite = {
   token: string;
   url: string;
   created_at: string;
+  /** When the link stops working (30 days after it was made). */
+  expires_at: string;
 };
 
 export type PublicInvite = {
@@ -387,14 +403,25 @@ export type AuditChainCheck = {
   broken_at: number | null;
   problem: "changed" | "missing" | null;
   unsealed: number;
+  /** Events up to this number were deleted on schedule. 0: none yet. */
+  pruned_through: number;
 };
 
 export function verifyAuditChain(): Promise<AuditChainCheck> {
   return request<AuditChainCheck>("/audit/verify");
 }
 
-export async function downloadAuditCsv(): Promise<void> {
-  const response = await fetch(`${API_BASE}/audit/export.csv`, {
+export function downloadAuditCsv(): Promise<void> {
+  return downloadFile("/audit/export.csv", "audit.csv");
+}
+
+/** Owner only. A ZIP with everything stored for the company. */
+export function downloadCompanyExport(): Promise<void> {
+  return downloadFile("/company/export.zip", "tenant-access.zip");
+}
+
+async function downloadFile(path: string, fallbackName: string): Promise<void> {
+  const response = await fetch(`${API_BASE}${path}`, {
     cache: "no-store",
     credentials: "include",
   });
@@ -404,7 +431,7 @@ export async function downloadAuditCsv(): Promise<void> {
   }
   const blob = await response.blob();
   const disposition = response.headers.get("content-disposition") ?? "";
-  const name = disposition.match(/filename="([^"]+)"/)?.[1] ?? "audit.csv";
+  const name = disposition.match(/filename="([^"]+)"/)?.[1] ?? fallbackName;
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -596,7 +623,7 @@ export type AiToolList = {
   mcp_url: string;
   max_tokens: number;
   tools: AiTool[];
-  mcp_tools: { name: string; write: boolean }[];
+  mcp_tools: { name: string; write: boolean; opt_in: boolean }[];
   approval_required: boolean;
 };
 
@@ -636,13 +663,21 @@ export function limitAiTool(id: string, allowed_tools: string[] | null): Promise
   });
 }
 
+export type AiToolAction =
+  | "deactivate_user"
+  | "reactivate_user"
+  | "grant_app_access"
+  | "remove_app_access";
+
 export type AiToolRequest = {
   id: string;
-  action: "deactivate_user";
+  action: AiToolAction;
   tool_name: string;
   requested_by: string | null;
   target_email: string;
   target_name: string | null;
+  target_is_admin: boolean;
+  app_name: string | null;
   state: "pending" | "approved" | "rejected" | "expired";
   created_at: string;
   expires_at: string;
@@ -656,8 +691,15 @@ export function listAiToolRequests(): Promise<AiToolRequest[]> {
 
 export type BulkResult = { done: number; failed: { email: string; reason: string }[] };
 
-export function decideAllAiToolRequests(decision: "approve" | "reject"): Promise<BulkResult> {
-  return request<BulkResult>(`/ai-tools/requests/${decision}-all`, { method: "POST" });
+/** Only the requests named in `ids`: one that came in after the page loaded stays waiting. */
+export function decideAllAiToolRequests(
+  decision: "approve" | "reject",
+  ids: string[],
+): Promise<BulkResult> {
+  return request<BulkResult>(`/ai-tools/requests/${decision}-all`, {
+    method: "POST",
+    body: JSON.stringify({ ids }),
+  });
 }
 
 export function decideAiToolRequest(id: string, decision: "approve" | "reject"): Promise<AiToolRequest> {

@@ -15,8 +15,10 @@ Only these exact addresses (see `wrangler.toml`):
 | `/dpa`, `/databehandleravtale` | Data processing agreement in English and Norwegian |
 | `/terms`, `/vilkar` | Terms of service in English and Norwegian |
 | `/no/guider`, `/no/guider/<slug>` | Norwegian guides and their list (frontend/src/guides.ts) |
+| `/compare`, `/compare/<slug>` | English comparison pages and their list (same file) |
 | `/billing/plans` | The public price list the front page shows |
 | `/robots.txt`, `/sitemap.xml` | For search engines, so Google never gets a 503 from a sleeping Render |
+| `/llms.txt` | Short list of the main pages, for AI assistants and coding agents |
 | `/favicon.ico`, `/favicon.svg`, `/icon.svg`, `/icon-48.png`, `/icon-96.png`, `/icon-192.png`, `/apple-touch-icon.png` | The site icon, so Google's search results get the real logo instead of a 503 |
 | `/assets/*` | Scripts, styles, fonts and images (videos are passed to Render) |
 
@@ -30,7 +32,7 @@ visit can still get the previous version; the one after that gets the new one. T
 response header `X-Edge-Copy: hit` shows a page came from the stored copy.
 
 Storage is the Workers KV namespace `tenant-access-edge-pages`. It only writes when a
-page changed, so it stays far inside the free plan (1,000 writes and 100,000 reads a day,
+page or one of its security headers changed, so it stays far inside the free plan (1,000 writes and 100,000 reads a day,
 100,000 Worker requests a day). "Changed" ignores the email links Cloudflare's Email
 Obfuscation rewrites with a new random code on every response; before that was ignored,
 the mailto link added on 2026-11-30 made every page look new on every refresh and used

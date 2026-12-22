@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models import AccessPolicy
+from app.provisioning import zoom
 
 
 def _check_url(value: str) -> str:
@@ -33,7 +34,7 @@ class AppOut(BaseModel):
     signout_kind: str | None = None
     signout_base_url: str | None = None
     signout_key_hint: str | None = None
-    # Account provisioning (Slack). The token itself never leaves the server.
+    # Account provisioning (Slack, Zoom). The keys themselves never leave the server.
     provision_kind: str | None = None
     provision_key_hint: str | None = None
     # "oidc" or "saml". For SAML apps, what the app sends and where we answer,
@@ -134,7 +135,7 @@ SamlNameId = Literal["email", "persistent"]
 
 class AppCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-    # Empty for an app people don't sign in to through us, only get an account in (Slack).
+    # Empty for an app people don't sign in to through us, only get an account in (Zoom).
     redirect_uris: list[str] = Field(default_factory=list, max_length=10)
     launch_url: str | None = None
     backchannel_logout_uri: str | None = None
@@ -259,9 +260,37 @@ class SignoutIn(BaseModel):
 
 
 class ProvisionIn(BaseModel):
-    kind: Literal["slack"]
+    kind: Literal["slack", "zoom"]
     # Slack: a user token (xoxp-...) with the admin scope, from a Workspace Owner or Admin.
-    token: str = Field(min_length=1, max_length=1000)
+    token: str = Field(default="", max_length=1000)
+    # Zoom: from a Server-to-Server OAuth app in the company's Zoom account.
+    account_id: str = Field(default="", max_length=200)
+    client_id: str = Field(default="", max_length=200)
+    client_secret: str = Field(default="", max_length=1000)
+
+    @field_validator("token", "account_id", "client_id", "client_secret")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip()
+
+    @model_validator(mode="after")
+    def _complete(self) -> "ProvisionIn":
+        if self.kind == "slack" and not self.token:
+            raise ValueError("Slack needs a token")
+        if self.kind == "zoom" and not (self.account_id and self.client_id and self.client_secret):
+            raise ValueError("Zoom needs an account ID, client ID and client secret")
+        return self
+
+    @property
+    def key(self) -> str:
+        """The secret part, whose last characters the admin sees as a hint."""
+        return self.token if self.kind == "slack" else self.client_secret
+
+    def packed_secret(self) -> str:
+        """What the kind's connector takes, as one string to encrypt."""
+        if self.kind == "slack":
+            return self.token
+        return zoom.pack_secret(self.account_id, self.client_id, self.client_secret)
 
 
 class AccountOut(BaseModel):

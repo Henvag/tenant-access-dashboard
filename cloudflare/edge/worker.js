@@ -30,13 +30,18 @@ const PAGES = new Set([
   "/no/guider",
   "/no/guider/stenge-tilgang-ansatt-slutter",
   "/no/guider/grafana-innlogging-microsoft-365",
+  "/compare",
+  "/compare/cloudflare-access",
+  "/compare/entra-id-free",
+  "/compare/authentik-keycloak",
 ]);
-// Files search engines fetch. A 503 from a sleeping Render here makes Google treat the
+// Files search engines and AI assistants fetch. A 503 from a sleeping Render here makes Google treat the
 // whole site as blocked (robots.txt) or the sitemap as unreadable, and keeps showing an
 // old icon in search results (Google's favicon fetcher got the "Application loading" page).
 const CRAWLER_FILES = new Set([
   "/robots.txt",
   "/sitemap.xml",
+  "/llms.txt",
   "/favicon.ico",
   "/favicon.svg",
   "/icon.svg",
@@ -63,6 +68,8 @@ const KEEP_HEADERS = [
   "x-frame-options",
   "referrer-policy",
   "permissions-policy",
+  "content-security-policy",
+  "strict-transport-security",
 ];
 
 export default {
@@ -93,7 +100,7 @@ async function page(url, env, ctx) {
   const fresh = await fetchClean(url);
   if (!storable(fresh)) return fresh;
   const body = await fresh.arrayBuffer();
-  const metadata = metadataFor(fresh, await digest(body));
+  const metadata = metadataFor(fresh, await digest(body, fresh));
   ctx.waitUntil(storePage(key, body, metadata, url, env).catch((error) => console.error("store failed", error)));
   return respond(body, metadata, "miss");
 }
@@ -148,7 +155,7 @@ async function refreshOne(url, env) {
   const fresh = await fetchClean(url);
   if (!storable(fresh)) return fresh.body?.cancel();
   const body = await fresh.arrayBuffer();
-  const hash = await digest(body);
+  const hash = await digest(body, fresh);
   const key = `page:${url.pathname}`;
   const current = await env.PAGES.getWithMetadata(key, "stream");
   current.value?.cancel();
@@ -233,22 +240,30 @@ function respond(body, metadata, state, hashedName = false) {
   return new Response(body, { status: 200, headers });
 }
 
-/** Hash of a page's content, ignoring what Cloudflare changes on every response: Email
- * Obfuscation encodes each email address with a new random key per request, so without
- * this every page with a mailto link looked changed on every refresh and was written to
- * KV again (that used up half the 1,000 daily writes in 12 minutes on 2026-11-30). */
-async function digest(body) {
-  let text;
+/** Hash of a page's content and of the headers kept with it, so that a new security
+ * policy reaches KV even when the page itself is the same.
+ *
+ * Ignores what Cloudflare changes on every response: Email Obfuscation encodes each email
+ * address with a new random key per request, so without this every page with a mailto
+ * link looked changed on every refresh and was written to KV again (that used up half the
+ * 1,000 daily writes in 12 minutes on 2026-11-30). */
+async function digest(body, response) {
+  let content = body;
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(body);
+    const text = new TextDecoder("utf-8", { fatal: true })
+      .decode(body)
+      .replace(/\/cdn-cgi\/l\/email-protection#[0-9a-f]+/g, "/cdn-cgi/l/email-protection")
+      .replace(/data-cfemail="[0-9a-f]+"/g, 'data-cfemail=""');
+    content = new TextEncoder().encode(text);
   } catch {
     // An image (the icons): hash the bytes as they are.
-    const hash = await crypto.subtle.digest("SHA-256", body);
-    return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
-  text = text
-    .replace(/\/cdn-cgi\/l\/email-protection#[0-9a-f]+/g, "/cdn-cgi/l/email-protection")
-    .replace(/data-cfemail="[0-9a-f]+"/g, 'data-cfemail=""');
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  // One short hash of both: KV allows 1,024 bytes of metadata, headers included.
+  const headers = KEEP_HEADERS.map((name) => response.headers.get(name) ?? "").join("\n");
+  return sha256(new TextEncoder().encode(`${await sha256(content)}\n${headers}`));
+}
+
+async function sha256(bytes) {
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

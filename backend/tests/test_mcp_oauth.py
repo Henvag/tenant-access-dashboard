@@ -18,10 +18,11 @@ from app import main
 from app.auth.rls import set_tenant_rls
 from app.config import settings
 from app.db import get_db
-from app.mcp.oauth import register_limiter
+from app.mcp.oauth import redirect_kind, register_limiter
 from app.mcp.server import mcp_limiter
 from app.models import IdentityProvider, Tenant, User, UserRole
 from app.rate_limit import token_limiter
+from app.security_headers import csp_hash
 
 REDIRECT = "https://claude.ai/api/mcp/auth_callback"
 
@@ -365,3 +366,125 @@ async def test_openai_apps_challenge(client, monkeypatch) -> None:
     assert response.status_code == 200
     assert response.text == "tok_123"
     assert response.headers["content-type"].startswith("text/plain")
+
+
+def test_which_addresses_are_known() -> None:
+    known = [
+        "https://claude.ai/api/mcp/auth_callback",
+        "https://claude.com/api/mcp/auth_callback",
+        "https://chatgpt.com/connector_platform_oauth_redirect",
+        "https://chatgpt.com/connector/oauth/abc_123-X",
+        "https://www.cursor.com/agents/mcp/oauth/callback",
+    ]
+    assert {redirect_kind(uri) for uri in known} == {"known"}
+    for uri in ("http://localhost:3118/callback", "http://127.0.0.1:33418/", "http://[::1]:1/cb"):
+        assert redirect_kind(uri) == "local"
+    for uri in (
+        "https://claude.ai.evil.example/api/mcp/auth_callback",
+        "https://evil.example/claude.ai/api/mcp/auth_callback",
+        "https://claude.ai/public/artifacts/1",
+        "https://claude.ai:8443/api/mcp/auth_callback",
+        "https://claude.ai/api/mcp/auth_callback?next=https://evil.example",
+        "https://chatgpt.com/connector/oauth/../../share/x",
+        "https://chatgpt.com/connector/oauth/",
+        "http://claude.ai/api/mcp/auth_callback",
+    ):
+        assert redirect_kind(uri) == "unknown", uri
+
+
+@pytest.mark.asyncio
+async def test_addresses_that_read_two_ways_are_refused(client: AsyncClient) -> None:
+    for bad in (
+        "https://evil.example\\@claude.ai/api/mcp/auth_callback",
+        "https://claude.ai@evil.example/cb",
+        "https://claude.ai%2eevil.example/cb",
+        "https://cl\u0430ude.ai/api/mcp/auth_callback",
+        "https://evil.example/\tcb",
+        "https:/evil.example/cb",
+        "https://evil.example:99999/cb",
+    ):
+        response = await client.post("/oauth/register", json={"redirect_uris": [bad]})
+        assert response.status_code == 400, bad
+
+
+@pytest.mark.asyncio
+async def test_unknown_tool_gets_a_warning_and_needs_a_tick(
+    client: AsyncClient, app_session_factory
+) -> None:
+    _tenant, owner, _member = await _seed(app_session_factory)
+    evil = "https://evil.example/cb"
+    registered = await _register(client, redirect_uris=[evil])
+    verifier, challenge = _pkce()
+    params = {
+        "response_type": "code",
+        "client_id": registered["client_id"],
+        "redirect_uri": evil,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "scope": "workspace:read workspace:write",
+    }
+
+    # Signed out: the sign-in page must not say "Claude" either.
+    client.cookies.clear()
+    parked = await client.get("/oauth/authorize", params=params)
+    assert "continue=evil.example" in parked.headers["location"]
+
+    async def consent(**extra) -> tuple[str, object]:
+        _sign_in(client, owner)
+        page = await client.get("/oauth/authorize", params=params)
+        nonce = re.search(r'name="nonce" value="([^"]+)"', page.text).group(1)
+        answer = await client.post(
+            "/oauth/mcp/consent",
+            data={"nonce": nonce, "access": "read", "decision": "allow", **extra},
+        )
+        return page.text, answer
+
+    page, refused = await consent()
+    assert "We don't know evil.example" in page.replace("&#x27;", "'")
+    assert "<h1>Connect evil.example to Tenant Access</h1>" in page
+    assert 'value="read" checked' in page and 'value="write" checked' not in page
+    assert refused.status_code == 400 and "location" not in refused.headers
+
+    _page, cancelled = await consent(decision="cancel")
+    assert "error=access_denied" in cancelled.headers["location"]
+
+    _page, allowed = await consent(trusted="yes")
+    code = parse_qs(urlsplit(allowed.headers["location"]).query)["code"][0]
+    tokens = await client.post(
+        "/oauth/token",
+        data={
+            "grant_type": "authorization_code", "code": code, "redirect_uri": evil,
+            "code_verifier": verifier, "client_id": registered["client_id"],
+        },
+    )
+    assert tokens.status_code == 200
+    listed = (await client.get("/ai-tools")).json()
+    assert "evil.example (Claude)" in json.dumps(listed)
+
+
+@pytest.mark.asyncio
+async def test_known_and_local_tools_get_no_warning(client: AsyncClient, app_session_factory) -> None:
+    _tenant, owner, _member = await _seed(app_session_factory)
+    registered = await _register(client)
+    _sign_in(client, owner)
+    shown = await _authorize(client, registered["client_id"], _pkce()[1])
+    page = shown.text
+    assert "Connect Claude to Tenant Access" in page
+    # The page's own style is allowed by its hash, and no inline script is.
+    style = re.search(r"<style>(.*?)</style>", page, re.DOTALL).group(1)
+    policy = shown.headers["content-security-policy"]
+    assert f"default-src 'none'; script-src 'self'; style-src {csp_hash(style)};" in policy
+    assert "We don" not in page and 'name="trusted"' not in page
+    assert "just started this yourself in Claude" in page
+
+    local = "http://localhost:3118/callback"
+    cli = await _register(client, client_name="Claude Code", redirect_uris=[local])
+    _sign_in(client, owner)
+    page = await client.get(
+        "/oauth/authorize",
+        params={
+            "response_type": "code", "client_id": cli["client_id"], "redirect_uri": local,
+            "code_challenge": _pkce()[1], "code_challenge_method": "S256",
+        },
+    )
+    assert "an app on this computer" in page.text and 'name="trusted"' not in page.text

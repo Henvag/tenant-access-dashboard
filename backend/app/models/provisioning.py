@@ -31,9 +31,9 @@ class AppAccount(Base):
     )
     # Emptied when the person is deleted; the remote id is enough to deactivate.
     email: Mapped[str] = mapped_column(String(320), nullable=False)
-    # The account's id in the app (Slack: U0123ABC).
+    # The account's id in the app (Slack: U0123ABC, Zoom: KDcuGIm1QgePTO8WbOqwIQ).
     remote_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    # pending -> active | deactivated | none | failed
+    # pending -> active | invited | deactivated | none | failed
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
     last_error: Mapped[str | None] = mapped_column(String(64), nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

@@ -114,7 +114,7 @@ function ConfigureForm({
   const [entityId, setEntityId] = useState(saml?.entityId ?? "");
   const [acsUrl, setAcsUrl] = useState("");
   const [nameid, setNameid] = useState<SamlNameId>(saml?.nameid ?? "email");
-  // Accounts cost money in Slack: start with only the people you pick.
+  // Accounts cost money in Slack, and Zoom emails everyone it adds: start with only the people you pick.
   const [policy, setPolicy] = useState<AccessPolicy>(
     accountsOnly || template.id === "slack" ? "assigned" : "everyone",
   );
@@ -295,7 +295,7 @@ function ConfigureForm({
         </label>
       ) : null}
 
-      {accountsOnly ? <p className="hint">{t("catalog.slack.next")}</p> : null}
+      {accountsOnly ? <p className="hint">{t(accountsOnly.nextKey)}</p> : null}
 
       {!accountsOnly && !saml && (advanced || !guided) && (
         <>

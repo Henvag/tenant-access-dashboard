@@ -89,7 +89,7 @@ class OAuthClient(Base):
     signout_secret: Mapped[str | None] = mapped_column(Text, nullable=True)  # encrypted
     signout_key_hint: Mapped[str | None] = mapped_column(String(8), nullable=True)
     # Account provisioning (see app/provisioning/): we create and deactivate the
-    # person's account in the app when their access changes. Only "slack" today.
+    # person's account in the app when their access changes. "slack" or "zoom".
     provision_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
     provision_secret: Mapped[str | None] = mapped_column(Text, nullable=True)  # encrypted
     provision_key_hint: Mapped[str | None] = mapped_column(String(8), nullable=True)

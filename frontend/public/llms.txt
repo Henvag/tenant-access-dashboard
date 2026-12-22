@@ -1,0 +1,30 @@
+# Tenant Access
+
+> Tenant Access (tenantaccess.me) is sign-in and access control for self-hosted tools, made by Teknologihjelpen in Bergen, Norway.
+
+People in a small company sign in with Google or Microsoft, and an admin decides who may open Grafana, Outline, Gitea and other tools that support OpenID Connect or SAML. Prices are per company in Norwegian kroner, with a free plan for up to 10 people and 3 apps. The interface is in English and Norwegian. It is a hosted service, stored in Frankfurt, Germany. It has no connection to other products named Tenant Access, such as keyless entry for rental homes.
+
+## Pages
+
+- [Front page](https://tenantaccess.me/): what it does, prices, common questions and a read-only live demo
+- [Front page in Norwegian](https://tenantaccess.me/no)
+- [Compared with Cloudflare Access](https://tenantaccess.me/compare/cloudflare-access)
+- [Compared with Microsoft Entra ID Free](https://tenantaccess.me/compare/entra-id-free)
+- [Compared with authentik and Keycloak](https://tenantaccess.me/compare/authentik-keycloak)
+- [Guides in Norwegian](https://tenantaccess.me/no/guider): offboarding checklist and Grafana sign-in with Microsoft 365
+- [Privacy and hosting](https://tenantaccess.me/privacy)
+- [Data processing agreement](https://tenantaccess.me/dpa)
+- [Terms of service](https://tenantaccess.me/terms)
+
+## For AI assistants and developers
+
+- MCP server: https://tenantaccess.me/mcp (Streamable HTTP, OAuth, admins only)
+- [MCP setup and tools](https://github.com/Henvag/tenant-access-dashboard/blob/main/docs/mcp.md)
+- [In Claude's connector directory](https://claude.ai/directory/connectors/tenant-access)
+- [OpenID Connect discovery](https://tenantaccess.me/.well-known/openid-configuration)
+- [Source code](https://github.com/Henvag/tenant-access-dashboard)
+- [Handbook: architecture, security, decisions](https://github.com/Henvag/tenant-access-dashboard/blob/main/docs/handbook/README.md)
+
+## Contact
+
+- post@teknologihjelpen.no

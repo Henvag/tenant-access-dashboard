@@ -43,12 +43,13 @@ LIST_MAX = 200
 PERSON_EVENTS = 10
 REVIEW_PEOPLE_MAX = 2000
 # App accounts that may still let a deactivated person in.
-OPEN_ACCOUNT = ("active", "pending", "failed")
+OPEN_ACCOUNT = ("active", "invited", "pending", "failed")
 
 # What each per-app offboarding result means, in plain words for the model.
 OFFBOARD_RESULTS = {
     "logged_out": "signed out",
     "suspended": "account suspended",
+    "already_suspended": "account was already suspended",
     "no_account": "had no account there",
     "failed": "sign-out failed, check by hand",
     "not_supported": "app has no sign-out; its own session runs out by itself",
@@ -117,7 +118,8 @@ TOOLS: list[dict[str, Any]] = [
         "title": "List my AI requests",
         "description": (
             "Requests the token's admin has made through AI tools (such as deactivating a "
-            "person), newest first, and whether each is waiting, approved, rejected or expired."
+            "person or giving access to an app), newest first, and whether each is waiting, "
+            "approved, rejected or expired."
         ),
         "inputSchema": {
             "type": "object",
@@ -464,7 +466,11 @@ async def list_my_requests(
             AiToolRequest.tenant_id == caller.user.tenant_id,
             AiToolRequest.requested_by_id == caller.user.id,
         )
-        .options(selectinload(AiToolRequest.target), selectinload(AiToolRequest.decided_by))
+        .options(
+            selectinload(AiToolRequest.target),
+            selectinload(AiToolRequest.app),
+            selectinload(AiToolRequest.decided_by),
+        )
         .order_by(AiToolRequest.created_at.desc())
     )
     if wanted in ("approved", "rejected"):
@@ -478,6 +484,7 @@ async def list_my_requests(
         {
             "action": row.action,
             "email": row.target.email if row.target else None,
+            "app": row.app.name if row.app else None,
             "status": request_state(row, now),
             "requested_at": local_time(row.created_at),
             "expires": local_time(row.expires_at),
@@ -505,6 +512,7 @@ async def check_audit_chain(
     return {
         "ok": result["ok"],
         "checked_events": result["checked"],
+        "deleted_on_schedule_through_event": result["pruned_through"] or None,
         "problem": result["problem"],
         "broken_at_event": result["broken_at"],
         "events_outside_chain": result["unsealed"],

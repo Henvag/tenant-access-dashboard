@@ -84,6 +84,7 @@ function offboardSentence(
   const groups: [OffboardApp["result"], TKey][] = [
     ["logged_out", "audit.loggedOutOf"],
     ["suspended", "audit.suspendedIn"],
+    ["already_suspended", "audit.alreadySuspendedIn"],
     ["restored", "audit.restoredIn"],
     ["no_account", "audit.noAccountIn"],
     ["failed", event.event_type === "user_enabled" ? "audit.restoreFailedIn" : "audit.logoutFailedFor"],
@@ -99,6 +100,30 @@ function offboardSentence(
   if (event.details?.via) parts.push(t("audit.viaAiTool", { tool: String(event.details.via) }));
   if (parts.length === 1) return parts[0];
   return `${parts.map((part) => part.replace(/\.$/, "")).join(". ")}.`;
+}
+
+/** Adds which AI tool asked, when the change was an approved AI request. */
+function withAiTool(
+  event: AuditEvent,
+  sentence: string,
+  t: (key: TKey, vars?: Record<string, string>) => string,
+): string {
+  if (!event.details?.via) return sentence;
+  return `${sentence}. ${t("audit.viaAiTool", { tool: String(event.details.via) })}`;
+}
+
+const AI_ACTIONS = ["deactivate_user", "reactivate_user", "grant_app_access", "remove_app_access"];
+
+/** What an AI tool asked for, to go inside a sentence: "deactivate ola@firma.no". */
+function askedFor(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>) => string): string {
+  const action = String(event.details?.action ?? "");
+  const known = AI_ACTIONS.includes(action) ? action : "deactivate_user";
+  const target = event.details?.target;
+  return t(`aiTools.asked.${known}` as TKey, {
+    // An emptied address means that person was deleted.
+    target: target === "" ? t("audit.deletedPersonLower") : String(target ?? "-"),
+    app: String(event.details?.app ?? "-"),
+  });
 }
 
 function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>) => string): Presentation {
@@ -149,17 +174,26 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         labelKey: "audit.appGranted",
         tone: "ok",
         reason: { text: app, tone: "neutral" },
-        sentence: t("audit.appGrantedDetail", { app, by }),
+        sentence: withAiTool(event, t("audit.appGrantedDetail", { app, by }), t),
         warn: false,
       };
     case "app_account_changed": {
       const action = event.details?.action;
-      const known = ["created", "reactivated", "linked", "deactivated", "failed"];
+      const known = [
+        "created",
+        "invited",
+        "joined",
+        "reactivated",
+        "linked",
+        "deactivated",
+        "invite_withdrawn",
+        "failed",
+      ];
       const key = (known.includes(action) ? `audit.account.${action}` : "audit.account.failed") as TKey;
       const failed = action === "failed";
       return {
         labelKey: "audit.accountChanged",
-        tone: failed ? "danger" : action === "deactivated" ? "warn" : "ok",
+        tone: failed ? "danger" : action === "deactivated" || action === "invite_withdrawn" ? "warn" : "ok",
         reason: { text: app, tone: failed ? "danger" : "neutral" },
         sentence: `${t(key, { app })}${failed && code ? ` - ${code}` : ""}`,
         warn: failed,
@@ -170,7 +204,7 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         labelKey: "audit.appRevoked",
         tone: "warn",
         reason: { text: app, tone: "neutral" },
-        sentence: t("audit.appRevokedDetail", { app, by }),
+        sentence: withAiTool(event, t("audit.appRevokedDetail", { app, by }), t),
         warn: false,
       };
     case "login_failed": {
@@ -229,6 +263,26 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
         sentence: t("audit.auditExportedDetail", { rows: String(event.details?.rows ?? "") }),
         warn: false,
       };
+    case "company_exported":
+      return {
+        labelKey: "audit.companyExported",
+        tone: "neutral",
+        reason: { text: "ZIP", tone: "neutral" },
+        sentence: t("audit.companyExportedDetail"),
+        warn: false,
+      };
+    case "audit_pruned": {
+      const broken = event.details?.chain_ok === false;
+      return {
+        labelKey: "audit.pruned",
+        tone: broken ? "danger" : "neutral",
+        reason: null,
+        sentence: t(broken ? "audit.prunedBrokenDetail" : "audit.prunedDetail", {
+          count: String(event.details?.events ?? ""),
+        }),
+        warn: broken,
+      };
+    }
     case "domain_added":
     case "domain_verified":
     case "domain_removed": {
@@ -365,23 +419,21 @@ function present(event: AuditEvent, t: (key: TKey, vars?: Record<string, string>
     }
     case "ai_action_requested": {
       const name = String(event.details?.via ?? "-");
-      const target = String(event.details?.target ?? "-");
       return {
         labelKey: "audit.aiActionRequested",
         tone: "warn",
         reason: { text: name, tone: "neutral" },
-        sentence: t("audit.aiActionRequestedDetail", { name, target }),
+        sentence: t("audit.aiActionRequestedDetail", { name, what: askedFor(event, t) }),
         warn: false,
       };
     }
     case "ai_action_rejected": {
       const name = String(event.details?.via ?? "-");
-      const target = String(event.details?.target ?? "-");
       return {
         labelKey: "audit.aiActionRejected",
         tone: "neutral",
         reason: { text: name, tone: "neutral" },
-        sentence: t("audit.aiActionRejectedDetail", { name, target }),
+        sentence: t("audit.aiActionRejectedDetail", { name, what: askedFor(event, t) }),
         warn: false,
       };
     }
@@ -468,7 +520,16 @@ export default function AuditTable({ events, emptyTitle, emptyBody, compact = fa
                   onClick={() => toggle(event.id)}
                 >
                   <td className="col-person">
-                    {event.email === "" ? (
+                    {event.event_type === "audit_pruned" ? (
+                      <div className="person">
+                        <Avatar name="Tenant Access" email="" size="sm" />
+                        <div className="person-text">
+                          <span className="person-name">
+                            <span className="name-text">Tenant Access</span>
+                          </span>
+                        </div>
+                      </div>
+                    ) : event.email === "" ? (
                       <div className="person">
                         <Avatar name={t("audit.deletedPerson")} email="" size="sm" />
                         <div className="person-text">
@@ -505,7 +566,7 @@ export default function AuditTable({ events, emptyTitle, emptyBody, compact = fa
                   </td>
                   {!compact ? (
                     <td className="col-optional">
-                      <IdpLabel idp={event.idp} t={t} />
+                      {event.event_type === "audit_pruned" ? "-" : <IdpLabel idp={event.idp} t={t} />}
                     </td>
                   ) : null}
                   <td className="num">
@@ -546,7 +607,11 @@ export default function AuditTable({ events, emptyTitle, emptyBody, compact = fa
                         <div>
                           <dt>{t("audit.idp")}</dt>
                           <dd>
-                            <IdpLabel idp={event.idp} t={t} />
+                            {event.event_type === "audit_pruned" ? (
+                              "-"
+                            ) : (
+                              <IdpLabel idp={event.idp} t={t} />
+                            )}
                           </dd>
                         </div>
                         <div>

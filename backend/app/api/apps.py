@@ -29,8 +29,8 @@ from app.models import (
 )
 from app.agents.secrets import encrypt_secret, key_hint
 from app.oauth import connectors
-from app.provisioning import scim
 from app.provisioning import service as provisioning
+from app.provisioning.base import ProvisionError
 from app.oauth.service import hash_secret, new_client_id, new_client_secret
 from app.schemas.app import (
     AccountOut,
@@ -93,7 +93,7 @@ def _launch_url(client: OAuthClient) -> str | None:
 
 
 def _sign_in_protocol(client: OAuthClient) -> str | None:
-    """None for accounts-only apps (Slack provisioning without sign-in)."""
+    """None for accounts-only apps (Zoom provisioning without sign-in)."""
     if client.is_saml:
         return "saml"
     return "oidc" if client.redirect_uris else None
@@ -349,16 +349,16 @@ async def set_provisioning(
     admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> AppOut:
-    """Store the app's provisioning token after checking it, then check everyone."""
+    """Store the app's provisioning keys after checking them, then check everyone."""
     client = await _load(db, app_id, admin.tenant_id)
-    token = payload.token.strip()
+    secret = payload.packed_secret()
     try:
-        await scim.verify(payload.kind, token)
-    except scim.ScimError as exc:
+        await provisioning.CONNECTORS[payload.kind].verify(secret)
+    except ProvisionError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.code) from exc
     client.provision_kind = payload.kind
-    client.provision_secret = encrypt_secret(token)
-    client.provision_key_hint = key_hint(token)
+    client.provision_secret = encrypt_secret(secret)
+    client.provision_key_hint = key_hint(payload.key)
     await db.flush()
     await provisioning.schedule_app(db, client)
     counts = await _grant_counts(db, [client.id])
@@ -420,15 +420,22 @@ async def _accounts(db: AsyncSession, client: OAuthClient) -> AccountsOut:
             .order_by(AppAccount.email)
         )
     ).all()
-    queued = set(
+    due = dict(
         (
-            await db.scalars(
-                select(ProvisionOutbox.account_id).where(
+            await db.execute(
+                select(ProvisionOutbox.account_id, ProvisionOutbox.next_attempt_at).where(
                     ProvisionOutbox.account_id.in_([r.id for r in rows])
                 )
             )
-        ).all()
-    ) if rows else set()
+        ).tuples().all()
+    ) if rows else {}
+    now = datetime.now(UTC)
+    # An invitation is always queued for its next daily look; that isn't work waiting.
+    queued = {
+        r.id
+        for r in rows
+        if r.id in due and (r.status != provisioning.INVITED or r.last_error or due[r.id] <= now)
+    }
     return AccountsOut(
         accounts=[
             AccountOut(
@@ -525,6 +532,86 @@ async def list_grants(
     return GrantsOut(user_ids=sorted(user_ids, key=str), pending_emails=sorted(pending))
 
 
+async def _add_grant(
+    db: AsyncSession,
+    *,
+    admin: User,
+    client: OAuthClient,
+    target: User,
+    request: Request,
+    via: str | None = None,
+) -> None:
+    db.add(
+        AppGrant(
+            tenant_id=admin.tenant_id,
+            client_pk=client.id,
+            user_id=target.id,
+            granted_by=admin.id,
+        )
+    )
+    await record_app_event(
+        db,
+        tenant_id=admin.tenant_id,
+        event_type=AuditEventType.app_access_granted,
+        email=target.email,
+        user_id=target.id,
+        idp=admin.idp,
+        request=request,
+        details={"app": client.name, "by": admin.email, **({"via": via} if via else {})},
+    )
+
+
+async def _drop_grant(
+    db: AsyncSession,
+    *,
+    admin: User,
+    client: OAuthClient,
+    grant: AppGrant,
+    target: User | None,
+    request: Request,
+    via: str | None = None,
+) -> None:
+    await db.delete(grant)
+    await record_app_event(
+        db,
+        tenant_id=admin.tenant_id,
+        event_type=AuditEventType.app_access_revoked,
+        email=target.email if target else "unknown",
+        user_id=target.id if target else None,
+        idp=admin.idp,
+        request=request,
+        details={"app": client.name, "by": admin.email, **({"via": via} if via else {})},
+    )
+
+
+async def change_person_grant(
+    db: AsyncSession,
+    *,
+    admin: User,
+    client: OAuthClient,
+    target: User,
+    granted: bool,
+    request: Request,
+    via: str,
+) -> None:
+    """Give or remove one person's access to an app, as an approved AI request. ``via``
+    names the AI tool that asked, for the audit log. Does nothing if it is already so."""
+    grant = await db.scalar(
+        select(AppGrant).where(AppGrant.client_pk == client.id, AppGrant.user_id == target.id)
+    )
+    if granted == (grant is not None):
+        return
+    if grant is None:
+        await _add_grant(
+            db, admin=admin, client=client, target=target, request=request, via=via
+        )
+    else:
+        await _drop_grant(
+            db, admin=admin, client=client, grant=grant, target=target, request=request, via=via
+        )
+    await provisioning.schedule_person(db, target, [client])
+
+
 @router.put("/{app_id}/grants", response_model=GrantsOut)
 async def set_grants(
     app_id: UUID,
@@ -578,25 +665,7 @@ async def set_grants(
     }
 
     for user_id in wanted - set(existing):
-        target = users[user_id]
-        db.add(
-            AppGrant(
-                tenant_id=admin.tenant_id,
-                client_pk=client.id,
-                user_id=user_id,
-                granted_by=admin.id,
-            )
-        )
-        await record_app_event(
-            db,
-            tenant_id=admin.tenant_id,
-            event_type=AuditEventType.app_access_granted,
-            email=target.email,
-            user_id=target.id,
-            idp=admin.idp,
-            request=request,
-            details={"app": client.name, "by": admin.email},
-        )
+        await _add_grant(db, admin=admin, client=client, target=users[user_id], request=request)
 
     removed_ids = set(existing) - wanted
     if removed_ids:
@@ -611,17 +680,13 @@ async def set_grants(
             ).all()
         }
         for user_id in removed_ids:
-            await db.delete(existing[user_id])
-            target = removed_users.get(user_id)
-            await record_app_event(
+            await _drop_grant(
                 db,
-                tenant_id=admin.tenant_id,
-                event_type=AuditEventType.app_access_revoked,
-                email=target.email if target else "unknown",
-                user_id=user_id if target else None,
-                idp=admin.idp,
+                admin=admin,
+                client=client,
+                grant=existing[user_id],
+                target=removed_users.get(user_id),
                 request=request,
-                details={"app": client.name, "by": admin.email},
             )
 
     for user_id in (wanted - set(existing)) | removed_ids:
