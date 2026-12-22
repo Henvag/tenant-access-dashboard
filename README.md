@@ -212,6 +212,8 @@ Only the owner deletes, and it can't be undone:
 - **A person** (People, row menu). Their account row goes, and the database cascades their app grants, sign-in codes and company membership. Apps with back-channel logout are told at once, as when someone is switched off. Audit events about them stay, so the company can still see what happened, but their email, IP address and browser are blanked in those rows, in other events' details and in the 30-day webhook delivery log. The dashboard shows them as "Deleted person".
 - **The whole company** (Organization, typed confirmation of the domain). Card billing is cancelled at Stripe first; if that fails, nothing is deleted. Then the tenant row goes and every table cascades, outside admins' memberships included. Stripe keeps its own payment records for accounting.
 
+Two things around that: under Organization the owner can first **download the company's data**, a ZIP with a CSV file per kind of data and no secrets. And **audit events are deleted automatically after 12 months**. The audit log is a hash chain, so each scheduled deletion leaves an event with the last deleted number and hash, and the tamper check carries on from there ([docs/audit-chain.md](docs/audit-chain.md)).
+
 ## What I used
 
 | | | Why I picked it |

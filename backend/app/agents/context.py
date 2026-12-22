@@ -32,7 +32,7 @@ are told to end their session; other apps keep their own session until it expire
 - Apps: company tools that support OpenID Connect (Grafana, Outline, and others) are registered \
 under Apps. Tenant Access is their identity provider. Each app has an access policy: everyone, \
 admins only, or assigned people. People open their apps from the Overview tab.
-- Invite link: admins copy it from People. Anyone with the link signs in with a matching work \
+- Invite link: admins copy it from People. It works for 30 days, then copying makes a new one. Anyone with the link signs in with a matching work \
 email and joins the workspace.
 - Ask: the built-in assistant that answers questions about this workspace. It works with no \
 setup. Each plan has a number of questions per day (Free 20, Team 100, Business 300). An admin \

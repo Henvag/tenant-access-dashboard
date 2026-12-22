@@ -18,6 +18,10 @@ Format: **date, decision.** Why. (Link if there is one.)
 - **2026-11-01, stay hosted in Oregon, USA.** Moving to the EU was considered and rejected.
   Do not pitch EU hosting. The privacy page and DPA state the US hosting and the transfer
   basis (standard contractual clauses).
+- **2026-12-22, move the app and database to Frankfurt (reverses 2026-11-01).** Few
+  customers yet, so the move is cheap now, and customer data ends up in the EU. App and
+  database move together: in a test with only the database moved, every request took over a second.
+  Until the switch is done, production is still in Oregon.
 - **2026-11-03, start-up preflight before migrations (PR #21).** After the
   `022_deletion` outage. A version only migrates after it has shown it can start.
 - **2026-11-26, no 24/7 pinger to keep Render awake.** The free hours are shared with
@@ -66,6 +70,19 @@ Format: **date, decision.** Why. (Link if there is one.)
   forced RLS (migration 034). Invite, domain, membership, client lookup and outbox tables
   are read before a company is known or by workers across companies, so they rely on
   `tenant_id` filters instead. List and reasons: [5. Security](05-security.md#tables-without-rls).
+- **2026-12-22, audit events are deleted after 12 months, the same on every plan.** They
+  hold names, IP addresses and sign-in times, and GDPR does not allow keeping them for
+  ever. 12 months is the longest any plan shows. Deleting at each plan's own limit (14 days
+  on Free) was rejected: a lapsed card would destroy a year of history overnight. Off
+  switch: `AUDIT_RETENTION_ENABLED=false`. How it fits the tamper check:
+  [audit-chain.md](../audit-chain.md#scheduled-deletion-of-old-events).
+- **2026-12-22, the company data download has the whole audit log,** also events older than
+  the plan shows. The customer is the controller and may have all of its data. Owner only.
+- **2026-12-22, unknown AI tools get a warning instead of being blocked.** Only Claude,
+  ChatGPT and Cursor callback addresses count as known. Blocking the rest would shut out
+  new tools; the warning, read only by default and a box to tick stop a quick wrong click.
+- **2026-12-22, company invite links last 30 days,** counted from when they were made, so
+  no database change was needed. Links older than that stopped working on release.
 - **2026-11-29, load test later, on a separate Render copy,** never on production, after
   Render is paid.
 

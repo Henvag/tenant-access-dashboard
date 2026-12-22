@@ -48,6 +48,8 @@ class SlidingWindowLimiter:
 auth_limiter = SlidingWindowLimiter(limit=30, window_seconds=60)
 # Token endpoint: codes are single-use; still blunt credential/code spraying.
 token_limiter = SlidingWindowLimiter(limit=60, window_seconds=60)
+# Company data export: reads every table the company has. Keyed by company.
+export_limiter = SlidingWindowLimiter(limit=5, window_seconds=600)
 
 
 def _key(request: Request, prefix: str) -> str:

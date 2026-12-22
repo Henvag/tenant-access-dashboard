@@ -200,6 +200,20 @@ async def record_admin_event(
     return await _append(session, event)
 
 
+async def record_audit_pruned(session: AsyncSession, *, tenant_id, details: dict) -> AuditEvent:
+    """Append audit_pruned: old events were deleted on schedule. No person did it."""
+    event = AuditEvent(
+        tenant_id=tenant_id,
+        user_id=None,
+        email="",
+        event_type=AuditEventType.audit_pruned,
+        # The column needs a value; the dashboard hides it for this event.
+        idp=IdentityProvider.google,
+        details=details,
+    )
+    return await _append(session, event)
+
+
 async def record_account_change(
     session: AsyncSession,
     *,

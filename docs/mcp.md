@@ -96,6 +96,9 @@ Clients that support MCP authorization can connect without a pasted token. In Cl
 2. That metadata (RFC 9728) names `https://tenantaccess.me` as the authorization server. Its metadata is at `/.well-known/oauth-authorization-server` (RFC 8414), and also in `/.well-known/openid-configuration`.
 3. The client registers at `POST /oauth/register` (RFC 7591). Redirect addresses must be HTTPS, or HTTP to localhost for CLI tools. Public clients (`token_endpoint_auth_method: none`) and clients with a secret are both accepted.
 4. The browser goes to `/oauth/authorize` with PKCE (S256 is required). The person signs in with Google or Microsoft as usual and sees a consent page naming the tool, the company, the address they will return to, and a choice of read only or read and write. Only admins can approve. The demo company can't.
+   - Anyone can register a client under any name, so the page trusts the return address, not the name. The callback addresses of Claude, ChatGPT and Cursor are listed in `KNOWN_REDIRECTS` (`app/mcp/oauth.py`), and `localhost` counts as an app on the person's own computer.
+   - Any other address gets a warning: the page and the sign-in screen show the address instead of the name, read only is preselected, and the person must tick that they trust it. It is listed as `address (name)` under AI tools and in the audit log.
+   - If a known tool starts showing the warning, it changed its callback address. Check the tool's own documentation, then add the address to the list.
 5. `POST /oauth/token` swaps the code for an access token (1 hour) and a refresh token. Each refresh rotates both, and a connection stays alive for 90 days after its last refresh. A used refresh token does not work again.
 
 Scopes are `workspace:read` and `workspace:write`. The person picks on the consent page, whatever the client asked for. A `resource` parameter, if sent, must be this server's `/mcp`.

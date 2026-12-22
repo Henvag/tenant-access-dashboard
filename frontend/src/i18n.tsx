@@ -218,6 +218,7 @@ const en = {
   "people.inviteHint":
     "Anyone with this link sees your company name, then signs in with Google or Microsoft. Their email must match @{domain}.",
   "people.inviteRotate": "New link",
+  "people.inviteExpires": "The link works until {date}.",
   "people.inviteRotateConfirm":
     "Create a new invite link? The old link stops working.",
   "people.disable": "Disable",
@@ -335,7 +336,8 @@ const en = {
   "error.cannot_demote_last_admin": "You cannot demote the last active admin.",
   "error.invalid_email": "Enter a valid email address.",
   "error.email_domain_mismatch": "Email must use your company domain.",
-  "error.invite_not_found": "That invite link is invalid or expired.",
+  "error.invite_not_found":
+    "That invite link is invalid or expired. If your company already uses Tenant Access, sign in with your work email, or ask for a new link.",
   "error.tenant_missing": "Company not found.",
 
   "auth.no_tenant":
@@ -632,6 +634,7 @@ const en = {
   "error.app_not_found": "That app no longer exists.",
   "error.app_limit_reached": "Your plan's app limit is reached. Upgrade under Billing.",
   "error.logo_type": "Use a PNG, JPEG, WebP, or SVG image.",
+  "error.logo_svg": "We can't use this SVG. Export it again as a plain SVG, or use a PNG.",
   "error.logo_too_large": "Logo must be under 200 KB.",
   "error.https_url_required": "Links must start with https://",
   "error.unknown_provider": "Choose ChatGPT or Claude.",
@@ -694,6 +697,13 @@ const en = {
   "audit.checkDemo": "The demo company's log is reset regularly, so it isn't sealed.",
   "audit.auditExported": "Audit log exported",
   "audit.auditExportedDetail": "Downloaded {rows} audit events as CSV",
+  "audit.companyExported": "Company data downloaded",
+  "audit.companyExportedDetail": "Downloaded a copy of everything stored for the company",
+  "audit.pruned": "Old events deleted",
+  "audit.prunedDetail": "Deleted {count} events older than 12 months, as scheduled",
+  "audit.prunedBrokenDetail":
+    "Deleted {count} events older than 12 months, as scheduled. Some of them had been changed or removed before that",
+  "audit.checkPruned": "Events up to #{seq} were deleted on schedule after 12 months.",
   "audit.domainAdded": "Domain added",
   "audit.domainAddedDetail": "Added {domain}, waiting for its DNS record",
   "audit.domainVerified": "Domain verified",
@@ -920,6 +930,11 @@ const en = {
   "audit.userDeleted": "Person deleted",
   "audit.userDeletedDetail":
     "A person was deleted. Their earlier events stay, without name, email or IP address.",
+  "export.title": "Download company data",
+  "export.hint":
+    "A ZIP with everything stored for the company: people, apps, app access, the whole audit log and settings, as files you can open in Excel. Secrets and keys are left out.",
+  "export.button": "Download ZIP",
+  "error.rate_limited": "Too many tries in a short time. Wait a few minutes and try again.",
   "danger.title": "Delete company",
   "danger.hint":
     "Removes the company and everything in it: people, apps, app access, the audit log, domains and webhooks. Card billing stops at once, and paid time left is not refunded.",
@@ -1150,6 +1165,7 @@ const no: Record<TKey, string> = {
   "people.inviteHint":
     "Alle med denne lenken ser selskapsnavnet ditt, og logger deretter inn med Google eller Microsoft. E-posten må matche @{domain}.",
   "people.inviteRotate": "Ny lenke",
+  "people.inviteExpires": "Lenken virker til {date}.",
   "people.inviteRotateConfirm":
     "Opprette en ny invitasjonslenke? Den gamle slutter å virke.",
   "people.disable": "Deaktiver",
@@ -1267,7 +1283,8 @@ const no: Record<TKey, string> = {
   "error.cannot_demote_last_admin": "Du kan ikke nedgradere den siste aktive administratoren.",
   "error.invalid_email": "Skriv inn en gyldig e-postadresse.",
   "error.email_domain_mismatch": "E-posten må bruke selskapets domene.",
-  "error.invite_not_found": "Invitasjonslenken er ugyldig eller utløpt.",
+  "error.invite_not_found":
+    "Invitasjonslenken er ugyldig eller utløpt. Hvis selskapet ditt allerede bruker Tenant Access, logger du inn med jobb-e-posten, eller ber om en ny lenke.",
   "error.tenant_missing": "Selskapet ble ikke funnet.",
 
   "auth.no_tenant":
@@ -1567,6 +1584,7 @@ const no: Record<TKey, string> = {
   "error.app_not_found": "Den appen finnes ikke lenger.",
   "error.app_limit_reached": "App-grensen for planen er nådd. Oppgrader under Fakturering.",
   "error.logo_type": "Bruk et PNG-, JPEG-, WebP- eller SVG-bilde.",
+  "error.logo_svg": "Denne SVG-en kan ikke brukes. Eksporter den på nytt som vanlig SVG, eller bruk PNG.",
   "error.logo_too_large": "Logoen må være under 200 KB.",
   "error.https_url_required": "Lenker må starte med https://",
   "error.unknown_provider": "Velg ChatGPT eller Claude.",
@@ -1629,6 +1647,13 @@ const no: Record<TKey, string> = {
   "audit.checkDemo": "Loggen til demoselskapet nullstilles jevnlig, så den forsegles ikke.",
   "audit.auditExported": "Revisjonslogg eksportert",
   "audit.auditExportedDetail": "Lastet ned {rows} hendelser som CSV",
+  "audit.companyExported": "Selskapsdata lastet ned",
+  "audit.companyExportedDetail": "Lastet ned en kopi av alt som er lagret om selskapet",
+  "audit.pruned": "Gamle hendelser slettet",
+  "audit.prunedDetail": "Slettet {count} hendelser eldre enn 12 måneder, etter planen",
+  "audit.prunedBrokenDetail":
+    "Slettet {count} hendelser eldre enn 12 måneder, etter planen. Noen av dem var endret eller fjernet før det",
+  "audit.checkPruned": "Hendelser til og med #{seq} er slettet etter 12 måneder, etter planen.",
   "audit.domainAdded": "Domene lagt til",
   "audit.domainAddedDetail": "La til {domain}, venter på DNS-posten",
   "audit.domainVerified": "Domene bekreftet",
@@ -1855,6 +1880,11 @@ const no: Record<TKey, string> = {
   "audit.userDeleted": "Person slettet",
   "audit.userDeletedDetail":
     "En person ble slettet. De tidligere hendelsene blir liggende, uten navn, e-post eller IP-adresse.",
+  "export.title": "Last ned selskapets data",
+  "export.hint":
+    "En ZIP med alt som er lagret om selskapet: personer, apper, app-tilganger, hele revisjonsloggen og innstillinger, som filer du kan åpne i Excel. Hemmeligheter og nøkler er utelatt.",
+  "export.button": "Last ned ZIP",
+  "error.rate_limited": "For mange forsøk på kort tid. Vent noen minutter og prøv igjen.",
   "danger.title": "Slett selskapet",
   "danger.hint":
     "Fjerner selskapet og alt i det: personer, apper, app-tilganger, revisjonsloggen, domener og webhooks. Kortbetalingen stopper med en gang, og betalt tid som er igjen refunderes ikke.",

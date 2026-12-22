@@ -56,6 +56,105 @@ services:
       - key: STRIPE_VIPPS_ENABLED
         value: "false"
 
+  # The dashboard in Frankfurt, next to the Neon database in aws-eu-central-1. A Render
+  # service can't change region, so this is a second service that takes over from
+  # tenant-access-dashboard (Oregon). Its secrets are read from that service, so nothing has to
+  # be copied by hand. Don't remove tenant-access-dashboard while these references exist.
+  - type: web
+    name: tenant-access-dashboard-eu
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: ENTRA_TENANT_ID
+        value: common
+      - key: STRIPE_VIPPS_ENABLED
+        value: "false"
+      # The Frankfurt database, set on the service itself. Same two roles as above.
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: SESSION_SECRET
+      - key: DATA_ENCRYPTION_KEY
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: DATA_ENCRYPTION_KEY
+      - key: CLOUDFLARE_ACCOUNT_ID
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: CLOUDFLARE_ACCOUNT_ID
+      - key: CLOUDFLARE_AI_TOKEN
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: CLOUDFLARE_AI_TOKEN
+      - key: PUBLIC_BASE_URL
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: PUBLIC_BASE_URL
+      - key: GOOGLE_CLIENT_ID
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: GOOGLE_CLIENT_ID
+      - key: GOOGLE_CLIENT_SECRET
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: GOOGLE_CLIENT_SECRET
+      - key: ENTRA_CLIENT_ID
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: ENTRA_CLIENT_ID
+      - key: ENTRA_CLIENT_SECRET
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: ENTRA_CLIENT_SECRET
+      - key: STRIPE_SECRET_KEY
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_SECRET_KEY
+      - key: STRIPE_WEBHOOK_SECRET
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_WEBHOOK_SECRET
+      - key: STRIPE_PRICE_TEAM_MONTHLY
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_PRICE_TEAM_MONTHLY
+      - key: STRIPE_PRICE_BUSINESS_MONTHLY
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_PRICE_BUSINESS_MONTHLY
+      - key: STRIPE_PRICE_TEAM_ANNUAL
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_PRICE_TEAM_ANNUAL
+      - key: STRIPE_PRICE_BUSINESS_ANNUAL
+        fromService:
+          type: web
+          name: tenant-access-dashboard
+          envVarKey: STRIPE_PRICE_BUSINESS_ANNUAL
+
   # Demo relying party: Grafana signs in through the dashboard (OIDC provider).
   # Register "Grafana" under Apps in the dashboard, then paste the client id/secret into
   # the Render dashboard (never into this file).
