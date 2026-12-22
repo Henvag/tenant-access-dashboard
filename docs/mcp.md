@@ -7,7 +7,7 @@ Tenant Access has an MCP server at `https://tenantaccess.me/mcp`. An admin can c
 An admin makes a token under **AI tools** in the dashboard. Each token has:
 
 - a name, such as "Claude Code on my laptop"
-- access: **read only** (people, apps, audit log) or **read and write** (can also ask to deactivate people; an admin approves it in the dashboard)
+- access: **read only** (people, apps, audit log) or **read and write** (can also ask for changes, such as deactivating people; an admin approves them in the dashboard)
 - an expiry of 30, 90 or 365 days
 
 The token acts as the admin who made it, in that company only. It stops working when it expires, when any admin revokes it, or when its owner is deactivated (their tokens are revoked as part of offboarding) or stops being an admin. Only a SHA-256 hash is stored. A company can have up to 10 active tokens.
@@ -27,6 +27,11 @@ A token looks like `ta_<tenant id>_<secret>`. The tenant part is not secret: the
 | `offboarding_status` | read | For a deactivated person (`email`): when and by whom, the result in each app (signed out, suspended, failed, no sign-out), their app accounts, AI tools left, and `check_by_hand`. |
 | `list_my_requests` | read | Requests the token's admin made through any AI tool, newest first, with status pending, approved, rejected or expired. Optional `status`, `limit`. |
 | `deactivate_user` | read and write | Asks to deactivate a person. Nothing happens until an admin approves it under **AI tools** in the dashboard (requests run out after 24 hours). Once approved it is the same as switching a person off in People: blocks sign-in, ends app sessions where supported, deactivates connected app accounts, revokes their AI tool tokens. Calling it again for the same person returns the open request. |
+| `reactivate_user` | read and write, switched on per token | Asks to switch a deactivated person (`email`) back on. Same as **Enable** in People: they can sign in again with the role and app access they had. Their old AI tool tokens stay revoked. |
+| `grant_app_access` | read and write, switched on per token | Asks to give a person (`email`) access to an `app` (its name or `client_id`). Only for apps open to assigned people, and only for active people who have joined. |
+| `remove_app_access` | read and write, switched on per token | Asks to remove a person's access to an `app`. Only for apps open to assigned people. It blocks the next sign-in to that app; a session already open there can last until it runs out. |
+
+The last three always wait for an admin's approval, also in a company that has turned approval off for deactivations. To switch them on, tick them under **Tools** on the token's row under AI tools.
 
 Times are Norwegian time (Europe/Oslo), as ISO 8601 with the offset.
 
@@ -44,14 +49,14 @@ Ready-made tasks a client can offer, such as a slash command in Claude. They are
 
 - `ai_tool_created` and `ai_tool_revoked` when a token is made or revoked.
 - `ai_tool_used` for each read tool call, with the tool and token name.
-- `deactivate_user` writes `ai_action_requested`. Approving writes the normal `user_disabled` event, by the approving admin, with the token name under `via`. Rejecting writes `ai_action_rejected`.
+- Each write tool writes `ai_action_requested` when it asks. Approving writes the normal event (`user_disabled`, `user_enabled`, `app_access_granted` or `app_access_revoked`), by the approving admin, with the token name under `via`. Rejecting writes `ai_action_rejected`.
 
 ## Safety
 
 - The model never holds a credential and never names the company: the token or OAuth sign-in in the header decides who and where, and every query is scoped to that company in code and by row-level security.
-- Risky actions wait for a person. `deactivate_user` only makes a request; an admin approves it in the dashboard, with that admin's own rules (only the owner can approve switching off another admin).
-- A company can turn approval off under **AI tools** ("Require approval for AI deactivations"). It is on by default, only a person signed in to the dashboard can change it (no MCP tool can), turning it off asks for confirmation, and each change writes `ai_approval_changed`. With approval off, `deactivate_user` deactivates at once (status `deactivated`) and writes the usual `user_disabled` with `via`.
-- The AI tools page lists only requests still waiting (five at a time, then "Show more"), with **Approve all** and **Reject all**. Decided requests are in the audit log. Approve all skips any request the approving admin may not approve and reports it.
+- Changes wait for a person. A write tool only makes a request; an admin approves it in the dashboard, with that admin's own rules (only the owner can approve switching off another admin). Everything is checked again at approval: if the person or the app has changed in the meantime so that the request no longer fits, it is refused.
+- A company can turn approval off under **AI tools** ("Require approval for AI deactivations"). It is on by default, only a person signed in to the dashboard can change it (no MCP tool can), turning it off asks for confirmation, and each change writes `ai_approval_changed`. With approval off, `deactivate_user` deactivates at once (status `deactivated`) and writes the usual `user_disabled` with `via`. The setting covers only deactivations: the other write tools can widen access, so they always wait.
+- The AI tools page lists only requests still waiting (five at a time, then "Show more"), with **Approve all** and **Reject all**. Decided requests are in the audit log. Approve all first shows every request, covers only the ones on the page (one that came in since stays waiting), and skips and reports any the approving admin may not approve. A company can have up to 200 requests waiting; after that a tool is told to wait.
 - Tool output is cleaned before the model sees it (`app/mcp/safe.py`): names, emails and audit details can carry text written to steer an AI, so control and invisible characters are removed, line breaks become spaces, strings are cut at 320 characters, and nested details keep only plain keys. Failed sign-ins are marked `email_verified: false`.
 - A write tool added later is not switched on for existing tokens by itself. A token set to "all tools" covers every read tool and `deactivate_user`; any newer write tool has to be ticked under **Tools** on the token's row.
 - Never over MCP: role changes, tokens, the approval setting, domains, webhooks, billing or deleting anything. Those stay in the dashboard.

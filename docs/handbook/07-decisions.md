@@ -63,6 +63,10 @@ Format: **date, decision.** Why. (Link if there is one.)
   the AI assistant they already have.
 - **2026-11-29, AI deactivation needs admin approval** (PR #62), and approval is a company
   setting, on by default, owner-only to turn off (PRs #65, #66).
+- **2026-12-22, AI tools can ask for more access changes:** reactivate a person, give or
+  remove access to an app. Each is switched on per token and always waits for an admin,
+  whatever the approval setting says, because a mistake here can give access. Role
+  changes, tokens, settings, billing and deleting stay out of MCP.
 - **2026-11-29, company domain claiming stays as is.** First verified person on a domain
   owns it, even with a personal account on a work address. Requiring managed accounts
   would block small firms. "Company accounts only" stays optional.

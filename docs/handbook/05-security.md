@@ -60,6 +60,11 @@ for everyone), `mcp_clients` (MCP clients registered once for all companies) and
   billing, deleting anything.
 - `deactivate_user` over MCP only creates a request. An admin approves it under AI tools
   (expires after 24 hours). Only the owner can turn approval off; it is on by default.
+- `reactivate_user`, `grant_app_access` and `remove_app_access` are opt-in per token and
+  always wait for approval, also when approval is off for deactivations, because they can
+  widen access. The person and the app are checked again when an admin approves.
+- Approve all covers only the requests the admin had on screen, so a request that arrives
+  in between is never approved unseen.
 - Everything a tool returns is cleaned (`app/mcp/safe.py`) because names, emails and audit
   details are written by people and could carry instructions to the model.
 - Ask answers never load images, for the same reason.

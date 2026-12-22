@@ -118,7 +118,8 @@ TOOLS: list[dict[str, Any]] = [
         "title": "List my AI requests",
         "description": (
             "Requests the token's admin has made through AI tools (such as deactivating a "
-            "person), newest first, and whether each is waiting, approved, rejected or expired."
+            "person or giving access to an app), newest first, and whether each is waiting, "
+            "approved, rejected or expired."
         ),
         "inputSchema": {
             "type": "object",
@@ -465,7 +466,11 @@ async def list_my_requests(
             AiToolRequest.tenant_id == caller.user.tenant_id,
             AiToolRequest.requested_by_id == caller.user.id,
         )
-        .options(selectinload(AiToolRequest.target), selectinload(AiToolRequest.decided_by))
+        .options(
+            selectinload(AiToolRequest.target),
+            selectinload(AiToolRequest.app),
+            selectinload(AiToolRequest.decided_by),
+        )
         .order_by(AiToolRequest.created_at.desc())
     )
     if wanted in ("approved", "rejected"):
@@ -479,6 +484,7 @@ async def list_my_requests(
         {
             "action": row.action,
             "email": row.target.email if row.target else None,
+            "app": row.app.name if row.app else None,
             "status": request_state(row, now),
             "requested_at": local_time(row.created_at),
             "expires": local_time(row.expires_at),
