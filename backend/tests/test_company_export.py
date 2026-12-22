@@ -125,7 +125,8 @@ async def _company(factory, prefix: str) -> tuple[Tenant, User, User]:
                 ),
                 AiToolRequest(
                     tenant_id=tenant.id, token_id=token.id, token_name="Claude",
-                    requested_by_id=kari.id, action="deactivate_user", target_user_id=kari.id,
+                    requested_by_id=kari.id, action="grant_app_access", target_user_id=kari.id,
+                    client_pk=app.id,
                     expires_at=NOW,
                 ),
                 # Older than the free plan shows.
@@ -188,6 +189,8 @@ async def test_owner_gets_everything_but_secrets_and_other_companies(app_session
         (kari.email, "active"),
         (f"ny@{tenant.workspace_domain}", "waiting_for_first_sign_in"),
     }
+    asked = tables["ai-tool-requests.csv"][0]
+    assert (asked["action"], asked["app"]) == ("grant_app_access", "Grafana")
     assert tables["audit-log.csv"][0]["ip_address"] == "198.51.100.7"
 
     everything = b"\n".join(archive.read(name) for name in archive.namelist()).decode()

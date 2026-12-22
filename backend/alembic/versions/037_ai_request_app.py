@@ -3,8 +3,8 @@
 - ai_tool_requests.client_pk: the app, NULL for requests about the person only.
   Deleting the app deletes the requests about it.
 
-Revision ID: 035_ai_request_app
-Revises: 034_saml_cert_rls
+Revision ID: 037_ai_request_app
+Revises: 036_audit_retention_export
 Create Date: 2026-12-22
 """
 
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "035_ai_request_app"
-down_revision: str | None = "034_saml_cert_rls"
+revision: str = "037_ai_request_app"
+down_revision: str | None = "036_audit_retention_export"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
