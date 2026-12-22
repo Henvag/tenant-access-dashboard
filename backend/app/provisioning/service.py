@@ -10,6 +10,10 @@ and still do the right thing.
 We only touch accounts we manage: a row in ``app_accounts`` exists once the
 person had access while provisioning was on. Accounts made by hand in the app
 for people who never had access through us are left alone.
+
+Some apps (Zoom) send an invitation instead of making the account at once. The
+person is ``invited`` until they accept. The app doesn't tell us when they do, so
+invited accounts are checked again once a day.
 """
 
 from __future__ import annotations
@@ -36,12 +40,17 @@ from app.models import (
     User,
     UserRole,
 )
-from app.provisioning import scim
+from app.provisioning import scim, zoom
+from app.provisioning.base import Person, ProvisionError, RemoteUser
 
 logger = logging.getLogger("app.provisioning")
 
+# One module per kind of app; ``base.py`` says what each must offer.
+CONNECTORS = {"slack": scim, "zoom": zoom}
+
 # app_accounts.status
 PENDING = "pending"
+INVITED = "invited"
 ACTIVE = "active"
 DEACTIVATED = "deactivated"
 NONE = "none"
@@ -51,6 +60,9 @@ FAILED = "failed"
 CREATED = "created"
 REACTIVATED = "reactivated"
 LINKED = "linked"
+INVITED_ACTION = "invited"
+JOINED = "joined"
+INVITE_WITHDRAWN = "invite_withdrawn"
 DEACTIVATED_ACTION = "deactivated"
 FAILED_ACTION = "failed"
 
@@ -63,6 +75,10 @@ RETRY_DELAYS = (
     timedelta(hours=6),
 )
 MAX_ATTEMPTS = len(RETRY_DELAYS) + 1
+
+# How often to look whether an invitation was accepted. One check wakes the database,
+# so keep it rare (see background.py).
+INVITE_CHECK_EVERY = timedelta(days=1)
 
 
 def is_enabled(client: OAuthClient) -> bool:
@@ -237,36 +253,59 @@ async def _wanted(db: AsyncSession, client: OAuthClient, account: AppAccount, us
     return bool(pending)
 
 
-async def _make_active(http, account: AppAccount, person: scim.Person) -> str | None:
-    remote = await scim.get_user(http, account.remote_id) if account.remote_id else None
+async def _find(app, http, account: AppAccount, email: str) -> RemoteUser | None:
+    """By id, then by address: an app may give someone a new id when they accept an invitation."""
+    remote = await app.get_user(http, account.remote_id) if account.remote_id else None
+    if remote is None and email:
+        remote = await app.find_by_email(http, email)
+    return remote
+
+
+async def _make_active(app, http, account: AppAccount, person: Person) -> str | None:
+    remote = await _find(app, http, account, person.email)
+    action = None
     if remote is None:
-        remote = await scim.find_by_email(http, person.email)
-    if remote is None:
-        remote = await scim.create_user(http, person)
-        action = CREATED
-    elif not remote.active:
-        await scim.set_active(http, remote.id, True)
+        if account.status == INVITED:
+            # It ran out, or someone removed it in the app. Don't send a new one every
+            # time: say so, and let an admin decide ("Check everyone now" sends it).
+            raise ProvisionError("provision_invite_gone")
+        remote = await app.create_user(http, person)
+        action = INVITED_ACTION if remote.pending else CREATED
+    elif not remote.active and not remote.pending:
+        await app.set_active(http, remote.id, True)
         action = REACTIVATED
-    else:
-        action = LINKED if account.remote_id != remote.id else None
+    elif remote.active and account.status == INVITED:
+        action = JOINED
+    elif account.remote_id != remote.id:
+        action = LINKED
     account.remote_id = remote.id
-    account.status = ACTIVE
+    account.status = INVITED if remote.pending else ACTIVE
     return action
 
 
-async def _make_inactive(http, account: AppAccount) -> str | None:
+async def _make_inactive(app, http, account: AppAccount, email: str) -> str | None:
     if not account.remote_id:
         # We never made or found an account for them, so there is nothing of ours to stop.
         account.status = NONE
         return None
-    remote = await scim.get_user(http, account.remote_id)
+    remote = await _find(app, http, account, email)
     if remote is None:
+        if account.status == INVITED and not email:
+            # A deleted person: their address is gone, and the invitation's id no longer
+            # leads anywhere. They may have accepted it, so don't claim they are out.
+            raise ProvisionError("provision_check_by_hand")
         account.status = NONE
         account.remote_id = None
         return None
+    if remote.pending:
+        await app.withdraw_invite(http, remote.id)
+        account.status = NONE
+        account.remote_id = None
+        return INVITE_WITHDRAWN
+    account.remote_id = remote.id
     action = None
     if remote.active:
-        await scim.set_active(http, remote.id, False)
+        await app.set_active(http, remote.id, False)
         action = DEACTIVATED_ACTION
     account.status = DEACTIVATED
     return action
@@ -280,25 +319,26 @@ async def sync_account(db: AsyncSession, account: AppAccount) -> datetime | None
     user = await db.get(User, account.user_id) if account.user_id else None
     want = await _wanted(db, client, account, user)
     email = user.email if user is not None else account.email
-    person = scim.Person(email=email, display_name=user.display_name if user else None)
+    person = Person(email=email, display_name=user.display_name if user else None)
     action: str | None = None
-    error: scim.ScimError | None = None
+    error: ProvisionError | None = None
     try:
-        token = decrypt_secret(client.provision_secret or "")
+        secret = decrypt_secret(client.provision_secret or "")
     except ValueError:
-        error = scim.ScimError("provision_key_unreadable")
+        error = ProvisionError("provision_key_unreadable")
     else:
         try:
-            async with scim.client_for(client.provision_kind or "", token) as http:
+            app = CONNECTORS[client.provision_kind or ""]
+            async with app.connect(secret) as http:
                 if want:
-                    action = await _make_active(http, account, person)
+                    action = await _make_active(app, http, account, person)
                 else:
-                    action = await _make_inactive(http, account)
-        except scim.ScimError as exc:
+                    action = await _make_inactive(app, http, account, email)
+        except ProvisionError as exc:
             error = exc
         except (KeyError, TypeError, ValueError) as exc:
             logger.info("provisioning %s got an odd answer: %s", client.client_id, exc)
-            error = scim.ScimError("provision_app_error")
+            error = ProvisionError("provision_app_error")
 
     now = datetime.now(UTC)
     account.synced_at = now
@@ -323,6 +363,8 @@ async def sync_account(db: AsyncSession, account: AppAccount) -> datetime | None
     if not want and user is None:
         # A removed email grant or a deleted person: nothing left to remember.
         await db.delete(account)
+    if account.status == INVITED:
+        return now + INVITE_CHECK_EVERY
     return None
 
 

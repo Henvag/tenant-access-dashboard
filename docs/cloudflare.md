@@ -9,7 +9,7 @@ Zero Trust as the login gate; that would compete with the product story.
 ```
 Browser ──HTTPS──▶ Cloudflare (proxy + optional rate limits)
                        │
-                       └──HTTPS──▶ Render (tenant-access-dashboard.onrender.com)
+                       └──HTTPS──▶ Render (tenant-access-dashboard-eu.onrender.com)
 ```
 
 What you get: Active zone, Universal SSL, real visitor IPs in audit (`CF-Connecting-IP`),
@@ -22,7 +22,7 @@ Do these in order. Keep `*.onrender.com` working until step 6.
 
 1. **Pick a hostname** (example: `access.airychen.com`). Grafana / Outline can stay on
    `*.onrender.com` for the free demo.
-2. **Render custom domain**: [dashboard service](https://dashboard.render.com/web/srv-dam9q3bm8hqs73d1np90) →
+2. **Render custom domain**: [dashboard service](https://dashboard.render.com/web/srv-dclfjcs0916s738uh5s0) →
    **Settings → Custom Domains** → add the hostname. Hobby workspaces allow a small number of custom domains.
 3. **Cloudflare DNS (grey cloud first)**: see [section 3](#3-cloudflare-dns-verify-first-then-proxy).
 4. **Render Verify**: wait until the certificate is **Issued**.
@@ -46,8 +46,8 @@ subdomains later (`grafana.…`, `wiki.…`) the same way.
 
 ## 2. Add the custom domain on Render
 
-1. Render → **tenant-access-dashboard** → **Settings → Custom Domains** → add the hostname.
-2. Note the target (usually `tenant-access-dashboard.onrender.com`).
+1. Render → **tenant-access-dashboard-eu** → **Settings → Custom Domains** → add the hostname.
+2. Note the target (usually `tenant-access-dashboard-eu.onrender.com`).
 
 Hobby workspaces have a small custom-domain limit, so check before adding many hosts.
 
@@ -58,7 +58,7 @@ Follow [Render’s Cloudflare guide](https://render.com/docs/configure-cloudflar
 1. Cloudflare → your zone → **SSL/TLS** → encryption mode **Full** (use **Full (strict)** once Render shows a valid cert).
 2. **DNS → Records** → CNAME:
    - **Name:** `access` (or `@` for apex)
-   - **Target:** `tenant-access-dashboard.onrender.com`
+   - **Target:** `tenant-access-dashboard-eu.onrender.com`
    - **Proxy status: DNS only** (grey cloud) until Render verifies and issues the cert
 3. Remove any `AAAA` records for that name (Render is IPv4-only for this path).
 4. In Render, **Verify** the domain and wait until the certificate is issued.

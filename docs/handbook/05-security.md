@@ -23,7 +23,7 @@ is the short version of how it is protected and what is still open. Detail lives
 5. **The audit log cannot be quietly edited.** Each company's events form a hash chain;
    "Check for changes" on the Audit page finds edits. See [audit-chain.md](../audit-chain.md).
 6. **Secrets are never stored in plain text.** App client secrets, AI tool tokens and
-   codes are hashed. Keys we must use again (AI keys, connector logins, Slack token,
+   codes are hashed. Keys we must use again (AI keys, connector logins, Slack token, Zoom keys,
    webhook secrets) are encrypted with `DATA_ENCRYPTION_KEY`.
 7. **The public demo cannot leak or be changed.** Every write from a demo session gets
    `403 demo_read_only`.

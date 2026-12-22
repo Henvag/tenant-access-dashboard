@@ -80,8 +80,8 @@ export const DPA_COPY: Record<Lang, Copy> = {
           {
             head: ["Subprocessor", "What for", "Where"],
             rows: [
-              ["Render", "Runs the service", "Oregon, USA"],
-              ["Neon", "Hosts the database", "Oregon, USA (AWS us-west-2)"],
+              ["Render", "Runs the service", "Frankfurt, Germany"],
+              ["Neon", "Hosts the database", "Frankfurt, Germany (AWS eu-central-1)"],
               ["Cloudflare", "DNS, network protection and cookieless visit counts for tenantaccess.me, and Workers AI, the built-in model that answers Ask. Workers AI keeps no questions or answers and does not train on them.", "Global network"],
             ],
           },
@@ -100,8 +100,8 @@ export const DPA_COPY: Record<Lang, Copy> = {
       {
         title: "5. Transfers outside the EEA",
         blocks: [
-          "5.1 The service and its database run in the USA, so personal data is stored outside the EU and EEA.",
-          "5.2 These transfers rely on the EU standard contractual clauses for transfers (Commission Implementing Decision (EU) 2021/914) in each subprocessor's data processing agreement, and, where a subprocessor is certified, on the EU-US Data Privacy Framework.",
+          "5.1 The service and its database run in Frankfurt, Germany, so personal data is stored inside the EU. The subprocessors are American companies and Cloudflare's network is global, so data can still be handled outside the EEA, for example when a visitor connects through Cloudflare, when Ask answers a question, or when a subprocessor gives support.",
+          "5.2 Such transfers rely on the EU standard contractual clauses for transfers (Commission Implementing Decision (EU) 2021/914) in each subprocessor's data processing agreement, and, where a subprocessor is certified, on the EU-US Data Privacy Framework.",
           "5.3 Tenant Access does not move the data to another country without first giving notice under 3.4.",
         ],
       },
@@ -190,8 +190,8 @@ export const DPA_COPY: Record<Lang, Copy> = {
           {
             head: ["Underleverandør", "Til hva", "Hvor"],
             rows: [
-              ["Render", "Kjører tjenesten", "Oregon, USA"],
-              ["Neon", "Drifter databasen", "Oregon, USA (AWS us-west-2)"],
+              ["Render", "Kjører tjenesten", "Frankfurt, Tyskland"],
+              ["Neon", "Drifter databasen", "Frankfurt, Tyskland (AWS eu-central-1)"],
               ["Cloudflare", "DNS, nettverksbeskyttelse og besøkstall uten kapsler for tenantaccess.me, og Workers AI, den innebygde modellen som svarer i Spør. Workers AI beholder ingen spørsmål eller svar og trener ikke på dem.", "Globalt nettverk"],
             ],
           },
@@ -210,8 +210,8 @@ export const DPA_COPY: Record<Lang, Copy> = {
       {
         title: "5. Overføring ut av EØS",
         blocks: [
-          "5.1 Tjenesten og databasen kjører i USA, så personopplysningene lagres utenfor EU og EØS.",
-          "5.2 Overføringene bygger på EUs standardavtaler for overføring (kommisjonens gjennomføringsbeslutning (EU) 2021/914) i databehandleravtalen med hver underleverandør, og der underleverandøren er sertifisert, på EU–US Data Privacy Framework.",
+          "5.1 Tjenesten og databasen kjører i Frankfurt i Tyskland, så personopplysningene lagres i EU. Underleverandørene er amerikanske selskaper og nettverket til Cloudflare er globalt, så opplysninger kan likevel behandles utenfor EØS, for eksempel når en besøkende kobler til gjennom Cloudflare, når Spør svarer på et spørsmål, eller når en underleverandør gir brukerstøtte.",
+          "5.2 Slike overføringer bygger på EUs standardavtaler for overføring (kommisjonens gjennomføringsbeslutning (EU) 2021/914) i databehandleravtalen med hver underleverandør, og der underleverandøren er sertifisert, på EU–US Data Privacy Framework.",
           "5.3 Tenant Access flytter ikke opplysningene til et annet land uten å varsle først etter punkt 3.4.",
         ],
       },
