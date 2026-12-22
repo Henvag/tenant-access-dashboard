@@ -154,7 +154,7 @@ Slack ──AuthnRequest (POST or redirect)──▶ /saml/{client_id}/sso   (sa
 - **Response and assertion are both signed** (RSA-SHA256, exclusive C14N) with a self-signed certificate stored in Postgres. It is separate from the OIDC keys, because admins paste it into each app and it should not rotate with them.
 - **POST binding works with Lax cookies:** the app's cross-site form post is turned into a top-level redirect to ourselves, so the session cookie comes along and the request can be parked while someone signs in.
 - **Dashboard tiles** start an IdP-initiated sign-in at `/saml/{client_id}/launch` when the app has no start page of its own.
-- **Tested against a real SAML service-provider library** (python3-saml on xmlsec), standing in for Slack. Not yet tried against a paid Slack workspace.
+- **Tested against real apps:** BookStack, Keycloak and GitLab on a test machine, and a public SAML test site. CI uses a SAML service-provider library (python3-saml on xmlsec). Not yet tried against a paid Slack workspace.
 
 Together with SCIM-style account provisioning for Slack, that covers both halves for cloud apps: who can sign in, and whose account exists.
 

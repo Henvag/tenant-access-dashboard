@@ -20,6 +20,7 @@ from __future__ import annotations
 import base64
 import logging
 from dataclasses import dataclass
+from uuid import uuid4
 
 import httpx
 
@@ -33,6 +34,8 @@ KINDS = ("grafana", "outline", "gitea")
 # Results stored in the audit entry, next to logout.LOGGED_OUT etc.
 SIGNED_OUT = "logged_out"
 SUSPENDED = "suspended"
+# Someone had already suspended them in the app, so re-enabling must not undo it.
+ALREADY_SUSPENDED = "already_suspended"
 NO_ACCOUNT = "no_account"
 FAILED = "failed"
 RESTORED = "restored"
@@ -108,8 +111,21 @@ def _check(response: httpx.Response) -> None:
         raise ConnectorError("signout_app_error")
 
 
+def _check_may_write(response: httpx.Response) -> None:
+    """The answer to a change to a user that doesn't exist. Not found means the key may
+    change users; a read-only or limited key is refused before the app looks."""
+    if response.status_code in (401, 403):
+        raise ConnectorError("signout_key_read_only")
+    if response.status_code != 404:
+        raise ConnectorError("signout_app_error")
+
+
 async def verify(conn: Connector) -> None:
-    """Raise ConnectorError unless the credential can do what sign-out needs."""
+    """Raise ConnectorError unless the credential can do what sign-out needs.
+
+    A key that can only read would pass a read check and then fail on the day someone
+    is disabled, so Outline and Gitea are also asked to change a user that can't exist.
+    """
     try:
         async with await _client(conn) as http:
             if conn.kind == "grafana":
@@ -120,8 +136,16 @@ async def verify(conn: Connector) -> None:
                 role = ((response.json().get("data") or {}).get("user") or {}).get("role")
                 if role and role != "admin":
                     raise ConnectorError("signout_not_admin")
+                _check_may_write(await http.post("/api/users.suspend", json={"id": str(uuid4())}))
             else:
                 _check(await http.get("/api/v1/admin/users", params={"limit": 1}))
+                nobody = f"ta-check-{uuid4().hex[:16]}"
+                _check_may_write(
+                    await http.patch(
+                        f"/api/v1/admin/users/{nobody}",
+                        json={"source_id": 0, "login_name": nobody},
+                    )
+                )
     except httpx.HTTPError as exc:
         raise ConnectorError("signout_unreachable") from exc
     except ValueError as exc:
@@ -167,6 +191,8 @@ async def sign_out(conn: Connector, email: str) -> str:
             if conn.kind == "grafana":
                 _check(await http.post(f"/api/admin/users/{user['id']}/logout"))
                 return SIGNED_OUT
+            if user.get("isSuspended") or user.get("prohibit_login"):
+                return ALREADY_SUSPENDED
             if conn.kind == "outline":
                 _check(await http.post("/api/users.suspend", json={"id": user["id"]}))
                 return SUSPENDED

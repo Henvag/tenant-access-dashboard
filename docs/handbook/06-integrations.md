@@ -12,18 +12,19 @@ depends on what each app supports.
 | Sign in with Microsoft (Entra, personal and work) | Yes | Yes |
 | OIDC provider: Grafana | Yes | Yes, demo on Render |
 | OIDC provider: Outline | Yes | Yes, demo on Render |
-| OIDC provider: Gitea, any OIDC app | Yes (catalog template / custom) | Not on a live install |
-| SAML identity provider: Slack, custom | Yes (PR #39) | No, tested with a SAML library only |
+| OIDC provider: Gitea, any OIDC app | Yes (catalog template / custom) | Gitea 28.5 and Keycloak, local installs (2026-12-22) |
+| SAML identity provider: Slack, custom | Yes (PR #39) | BookStack, Keycloak and GitLab, local installs, and the public test site sptest.iamshowcase.com (2026-12-22). Not Slack |
 | Slack account provisioning (SCIM) | Yes (PR #37) | No, simulated API only |
 | Zoom account provisioning (Zoom user API) | Yes (PR #82) | No, simulated API only |
-| Sign-out connectors: Grafana, Outline, Gitea | Yes (PR #32) | No, mocked APIs only |
-| Back-channel logout (OIDC) | Yes | No |
+| Sign-out connectors: Grafana, Outline, Gitea | Yes (PR #32) | Yes, local installs: Grafana 11.4 and 13.4, Outline 1.10 and 1.14, Gitea 28.5 (2026-12-22) |
+| Back-channel logout (OIDC) | Yes | Yes, Keycloak, local install (2026-12-22) |
 | Webhooks (Standard Webhooks) | Yes (PR #14) | Tested in CI |
 | Stripe billing | Yes | Yes, subscriptions work |
 | MCP server for AI assistants | Yes (PRs #51, #52) | Yes, Claude connector directory |
 | Ask on Cloudflare Workers AI | Yes (PR #43) | Yes |
 
-"Not tried live" means it should work but the first real customer setup is also the
+"Local install" means the real app, run on a test machine with made-up people. No customer
+has used it yet. "No" means it should work but the first real customer setup is also the
 first real test. Do it together with them and watch Audit.
 
 ## Signing people in (we are the client)
@@ -52,6 +53,10 @@ first real test. Do it together with them and watch Audit.
 - Response and assertion signed, one certificate per company (since PR #66; apps made
   before that need the new certificate pasted once).
 - Only the registered ACS URL gets a response.
+- Some apps refuse a sign-in that starts from the tile on Overview (Keycloak does). Set the
+  launch URL to the app's own address, so the sign-in starts there instead.
+- There is no sign-out for SAML apps. A disabled person can't sign in again, but an open
+  session lasts until the app ends it (seen in BookStack). The audit entry says so.
 - Slack needs a paid plan for SAML. Template: entity `https://slack.com`, ACS
   `<workspace>/sso/saml`.
 
@@ -97,11 +102,13 @@ credential the company saves (checked before saving, stored encrypted):
 | App | Credential | What happens |
 | --- | --- | --- |
 | Grafana | Server admin username and password (Grafana refuses service account tokens for this) | Sessions revoked |
-| Outline | Admin API key | User suspended, reactivated on re-enable |
-| Gitea | Admin token | Login prohibited, allowed again on re-enable |
+| Outline | Admin API key with full access | User suspended, reactivated on re-enable. Their own API keys stop working and have to be made again |
+| Gitea | Admin token with read and write access to admin | Login prohibited, allowed again on re-enable. Also stops their access tokens, git over HTTPS and SSH |
 
-Results show per app in Audit: `logged_out`, `suspended`, `no_account`, `failed`,
-`restored`.
+Results show per app in Audit: `logged_out`, `suspended`, `already_suspended`,
+`no_account`, `failed`, `restored`. `already_suspended` means someone had suspended the
+person in the app before; re-enabling them in Tenant Access leaves that alone. Saving a key
+checks that it can change users, by asking the app to change one that doesn't exist.
 
 ## Webhooks
 
