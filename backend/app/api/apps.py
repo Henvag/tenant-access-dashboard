@@ -30,8 +30,8 @@ from app.models import (
 )
 from app.agents.secrets import encrypt_secret, key_hint
 from app.oauth import connectors
-from app.provisioning import scim
 from app.provisioning import service as provisioning
+from app.provisioning.base import ProvisionError
 from app.oauth.service import hash_secret, new_client_id, new_client_secret
 from app.schemas.app import (
     AccountOut,
@@ -94,7 +94,7 @@ def _launch_url(client: OAuthClient) -> str | None:
 
 
 def _sign_in_protocol(client: OAuthClient) -> str | None:
-    """None for accounts-only apps (Slack provisioning without sign-in)."""
+    """None for accounts-only apps (Zoom provisioning without sign-in)."""
     if client.is_saml:
         return "saml"
     return "oidc" if client.redirect_uris else None
@@ -352,16 +352,16 @@ async def set_provisioning(
     admin: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ) -> AppOut:
-    """Store the app's provisioning token after checking it, then check everyone."""
+    """Store the app's provisioning keys after checking them, then check everyone."""
     client = await _load(db, app_id, admin.tenant_id)
-    token = payload.token.strip()
+    secret = payload.packed_secret()
     try:
-        await scim.verify(payload.kind, token)
-    except scim.ScimError as exc:
+        await provisioning.CONNECTORS[payload.kind].verify(secret)
+    except ProvisionError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.code) from exc
     client.provision_kind = payload.kind
-    client.provision_secret = encrypt_secret(token)
-    client.provision_key_hint = key_hint(token)
+    client.provision_secret = encrypt_secret(secret)
+    client.provision_key_hint = key_hint(payload.key)
     await db.flush()
     await provisioning.schedule_app(db, client)
     counts = await _grant_counts(db, [client.id])
@@ -423,15 +423,22 @@ async def _accounts(db: AsyncSession, client: OAuthClient) -> AccountsOut:
             .order_by(AppAccount.email)
         )
     ).all()
-    queued = set(
+    due = dict(
         (
-            await db.scalars(
-                select(ProvisionOutbox.account_id).where(
+            await db.execute(
+                select(ProvisionOutbox.account_id, ProvisionOutbox.next_attempt_at).where(
                     ProvisionOutbox.account_id.in_([r.id for r in rows])
                 )
             )
-        ).all()
-    ) if rows else set()
+        ).tuples().all()
+    ) if rows else {}
+    now = datetime.now(UTC)
+    # An invitation is always queued for its next daily look; that isn't work waiting.
+    queued = {
+        r.id
+        for r in rows
+        if r.id in due and (r.status != provisioning.INVITED or r.last_error or due[r.id] <= now)
+    }
     return AccountsOut(
         accounts=[
             AccountOut(

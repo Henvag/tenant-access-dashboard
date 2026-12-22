@@ -249,7 +249,7 @@ async def upsert_user_from_oidc(
 
     fulfilled = await _fulfill_pending_app_grants(session, user)
     if is_new or fulfilled:
-        # Accounts in apps with provisioning (Slack) follow the new access.
+        # Accounts in apps with provisioning (Slack, Zoom) follow the new access.
         from app.provisioning.service import schedule_person
 
         await schedule_person(session, user)
