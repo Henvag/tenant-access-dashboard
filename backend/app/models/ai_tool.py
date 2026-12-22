@@ -37,7 +37,7 @@ class AiToolToken(Base):
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     key_hint: Mapped[str] = mapped_column(String(8), nullable=False)
-    # False: read only. True: may also deactivate people.
+    # False: read only. True: may also use the write tools.
     can_write: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
@@ -118,10 +118,15 @@ class AiToolRequest(Base):
     requested_by_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    # Only "deactivate_user" today.
+    # The MCP tool's name: deactivate_user, reactivate_user, grant_app_access or
+    # remove_app_access.
     action: Mapped[str] = mapped_column(String(40), nullable=False)
     target_user_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # The app the request is about. None for requests about the person only.
+    client_pk: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("oauth_clients.id", ondelete="CASCADE"), nullable=True
     )
     # pending, approved, rejected. A pending request past expires_at counts as expired.
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
@@ -135,5 +140,6 @@ class AiToolRequest(Base):
     )
 
     target: Mapped["User"] = relationship(foreign_keys=[target_user_id])
+    app: Mapped["OAuthClient | None"] = relationship(foreign_keys=[client_pk])
     requested_by: Mapped["User | None"] = relationship(foreign_keys=[requested_by_id])
     decided_by: Mapped["User | None"] = relationship(foreign_keys=[decided_by_id])

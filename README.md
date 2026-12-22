@@ -173,6 +173,11 @@ The dashboard serves a remote [Model Context Protocol](https://modelcontextproto
 | `offboarding_status` | read | What happened in each app when a person was deactivated, and what to check by hand |
 | `list_my_requests` | read | The admin's AI requests and whether each is waiting, approved, rejected or expired |
 | `deactivate_user` | write | Asks to deactivate a person everywhere; runs when an admin approves it under AI tools |
+| `reactivate_user` | write, opt-in | Asks to switch a deactivated person back on; always waits for approval |
+| `grant_app_access` | write, opt-in | Asks to give a person access to one app; always waits for approval |
+| `remove_app_access` | write, opt-in | Asks to remove a person's access to one app; always waits for approval |
+
+Opt-in tools are off until an admin ticks them for a token under **AI tools**.
 
 - **Sign-in:** OAuth (authorization code with PKCE) and dynamic client registration (RFC 7591), discovered via RFC 9728 and RFC 8414 metadata. Only admins can approve the consent page, and they pick read-only or read and write. Access tokens last an hour, refresh tokens rotate.
 - **Tokens instead:** admins can also make a scoped token under **AI tools** for clients without OAuth, such as Claude Code or Codex in a terminal.

@@ -596,7 +596,7 @@ export type AiToolList = {
   mcp_url: string;
   max_tokens: number;
   tools: AiTool[];
-  mcp_tools: { name: string; write: boolean }[];
+  mcp_tools: { name: string; write: boolean; opt_in: boolean }[];
   approval_required: boolean;
 };
 
@@ -636,13 +636,21 @@ export function limitAiTool(id: string, allowed_tools: string[] | null): Promise
   });
 }
 
+export type AiToolAction =
+  | "deactivate_user"
+  | "reactivate_user"
+  | "grant_app_access"
+  | "remove_app_access";
+
 export type AiToolRequest = {
   id: string;
-  action: "deactivate_user";
+  action: AiToolAction;
   tool_name: string;
   requested_by: string | null;
   target_email: string;
   target_name: string | null;
+  target_is_admin: boolean;
+  app_name: string | null;
   state: "pending" | "approved" | "rejected" | "expired";
   created_at: string;
   expires_at: string;
@@ -656,8 +664,15 @@ export function listAiToolRequests(): Promise<AiToolRequest[]> {
 
 export type BulkResult = { done: number; failed: { email: string; reason: string }[] };
 
-export function decideAllAiToolRequests(decision: "approve" | "reject"): Promise<BulkResult> {
-  return request<BulkResult>(`/ai-tools/requests/${decision}-all`, { method: "POST" });
+/** Only the requests named in `ids`: one that came in after the page loaded stays waiting. */
+export function decideAllAiToolRequests(
+  decision: "approve" | "reject",
+  ids: string[],
+): Promise<BulkResult> {
+  return request<BulkResult>(`/ai-tools/requests/${decision}-all`, {
+    method: "POST",
+    body: JSON.stringify({ ids }),
+  });
 }
 
 export function decideAiToolRequest(id: string, decision: "approve" | "reject"): Promise<AiToolRequest> {

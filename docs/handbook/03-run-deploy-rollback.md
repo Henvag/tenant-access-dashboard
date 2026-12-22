@@ -56,7 +56,7 @@ the old code on the new database:
 
 - Add tables, columns with defaults, and enum values.
 - Rename or drop only in a later release, after nothing uses the old name.
-- Number the file after the last one (`035_...` after `034_saml_cert_rls`).
+- Number the file after the last one (`036_...` after `035_ai_request_app`).
 - A new tenant table needs RLS turned on and forced, and a policy on `tenant_id`. Copy
   an existing migration. `test_rls.py` checks this for every table with a `tenant_id`.
 - If possible, deploy a migration while you can watch the Render deploy log.
@@ -79,7 +79,10 @@ the old code on the new database:
 3. Versions from 2026-11-03 on start fine on a newer database. If an older version
    stops with `Can't locate revision`, see the runbook
    [Deploy migrated, then the app will not start](04-runbooks.md#deploy-migrated-then-the-app-will-not-start).
-4. Fix forward with a new pull request rather than reverting migrations.
+4. Rolling back to a version before `035_ai_request_app` (December 2026): first reject the
+   waiting requests under AI tools. The older code treats every waiting request as
+   "deactivate this person", also one that asked to give access to an app.
+5. Fix forward with a new pull request rather than reverting migrations.
 
 For the edge Worker, the quickest rollback is to remove its routes in Cloudflare.
 Render serves the same pages itself.
